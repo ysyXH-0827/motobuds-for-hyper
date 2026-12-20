@@ -21,7 +21,8 @@
     <string name="spatial_audio_head_tracking">头部跟踪</string>
     <string name="eq_preset_title">EQ 预设</string>
     <string name="eq_preset_summary">选择 EQ 预设</string>
-    <string name="eq_preset_authentic">均衡</string>
+    <string name="eq_preset_authentic">至臻原音</string>
+    <string name="eq_preset_balanced">均衡</string>
     <string name="eq_preset_detail">明亮高音</string>
     <string name="eq_preset_vocal">低音增强</string>
     <string name="eq_preset_bass">人声增强</string>
