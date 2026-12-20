@@ -23,6 +23,42 @@ object HeadsetImageHook : HookContext() {
 
     override fun onHook() {
         Log.i(TAG, "image hook loaded in ${packageName}")
+        // HyperOS Settings decodes the headset product image from an encrypted
+        // raw resource through these two entry points (verified in a decompiled
+        // Settings APK: HeadsetIDConstants.decodeImageResource and
+        // EncryptionUtil.decodeImageResourceByKey, called from
+        // MiuiHeadsetAnimation / MiuiHeadsetFindDeviceFragment). Hooking them
+        // directly also logs the resource entry name, so a miss is diagnosable
+        // instead of another blind layer.
+        listOf(
+            "com.android.settings.bluetooth.HeadsetIDConstants" to "decodeImageResource",
+            "com.android.settings.utils.EncryptionUtil" to "decodeImageResourceByKey",
+        ).forEach { (className, methodName) ->
+            runCatching {
+                findClass(className).declaredMethods
+                    .filter { it.name == methodName }
+                    .forEach { method ->
+                        method.isAccessible = true
+                        hookAfter(method) {
+                            val bitmap = result as? android.graphics.Bitmap ?: return@hookAfter
+                            val ctx = args.getOrNull(0) as? Context
+                            val resId = args.getOrNull(1) as? Int ?: 0
+                            val entry = ctx?.let {
+                                runCatching { it.resources.getResourceEntryName(resId) }.getOrNull()
+                            }
+                            Log.i(
+                                TAG,
+                                "$methodName entry=$entry size=${bitmap.width}x${bitmap.height}",
+                            )
+                            if (bitmap.width < 300 || bitmap.height < 200) return@hookAfter
+                            val pink = (ctx?.let { loadPink(it) } as? BitmapDrawable)
+                                ?: return@hookAfter
+                            result = pink.bitmap
+                            Log.i(TAG, "replaced $methodName entry=$entry")
+                        }
+                    }
+            }.onFailure { Log.w(TAG, "$className.$methodName hook failed", it) }
+        }
         runCatching {
             val cls = findClass("android.widget.ImageView")
             cls.declaredMethods.filter { it.name == "setImageDrawable" }.forEach { method ->
