@@ -1,0 +1,73 @@
+package moe.chenxy.oppopods.hook
+
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.util.Log
+import android.widget.ImageView
+
+/**
+ * Replaces the generic white earbuds illustration on the system headset
+ * detail page with the pink moto buds 2 render bundled in the module.
+ * Only large images are touched so icons and avatars stay intact.
+ */
+object HeadsetImageHook : HookContext() {
+    private const val TAG = "MotoBuds-Image"
+    private const val MODULE_PACKAGE = "com.xiuxiu391.motobuds"
+
+    @Volatile
+    private var pinkDrawable: Drawable? = null
+
+    @Volatile
+    private var replacing = false
+
+    override fun onHook() {
+        runCatching {
+            val cls = findClass("android.widget.ImageView")
+            cls.declaredMethods.filter { it.name == "setImageDrawable" }.forEach { method ->
+                method.isAccessible = true
+                hookBefore(method) {
+                    if (replacing) return@hookBefore
+                    val view = instance as? ImageView ?: return@hookBefore
+                    val drawable = args.getOrNull(0) as? Drawable ?: return@hookBefore
+                    if (!isLarge(view, drawable)) return@hookBefore
+                    val pink = loadPink(view.context) ?: return@hookBefore
+                    args[0] = pink.constantState?.newDrawable()?.mutate() ?: pink
+                    Log.d(TAG, "replaced headset image ${drawable.intrinsicWidth}x${drawable.intrinsicHeight}")
+                }
+            }
+            cls.declaredMethods.filter { it.name == "setImageResource" }.forEach { method ->
+                method.isAccessible = true
+                hookAfter(method) {
+                    if (replacing) return@hookAfter
+                    val view = instance as? ImageView ?: return@hookAfter
+                    val drawable = view.drawable ?: return@hookAfter
+                    if (!isLarge(view, drawable)) return@hookAfter
+                    val pink = loadPink(view.context) ?: return@hookAfter
+                    replacing = true
+                    runCatching { view.setImageDrawable(pink.constantState?.newDrawable()?.mutate() ?: pink) }
+                    replacing = false
+                    Log.d(TAG, "replaced headset image resource")
+                }
+            }
+        }.onFailure { Log.w(TAG, "headset image hook failed", it) }
+    }
+
+    private fun isLarge(view: ImageView, drawable: Drawable): Boolean {
+        val w = maxOf(drawable.intrinsicWidth, view.width)
+        val h = maxOf(drawable.intrinsicHeight, view.height)
+        return w >= 500 && h >= 300
+    }
+
+    private fun loadPink(context: Context): Drawable? {
+        pinkDrawable?.let { return it }
+        return runCatching {
+            val moduleContext = context.createPackageContext(MODULE_PACKAGE, 0)
+            val resId = moduleContext.resources.getIdentifier("img_box", "drawable", MODULE_PACKAGE)
+            if (resId == 0) return null
+            val bitmap = BitmapFactory.decodeResource(moduleContext.resources, resId) ?: return null
+            BitmapDrawable(context.resources, bitmap).also { pinkDrawable = it }
+        }.onFailure { Log.w(TAG, "load pink image failed", it) }.getOrNull()
+    }
+}
