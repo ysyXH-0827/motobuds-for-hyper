@@ -132,6 +132,8 @@ fun MainUI(
     var podModelId by remember { mutableStateOf<String?>(null) }
     var podModelName by remember { mutableStateOf<String?>(null) }
     var podFeatures by remember { mutableStateOf<List<String>>(emptyList()) }
+    var podProfileText by remember { mutableStateOf<String?>(null) }
+    var podDeviceName by remember { mutableStateOf<String?>(null) }
     var stateSyncMissingCount by remember { mutableIntStateOf(0) }
     val tabs = remember { MainTab.entries.toList() }
     var selectedTab by remember { mutableStateOf(MainTab.Module) }
@@ -329,6 +331,8 @@ fun MainUI(
                         podFeatures = p1.getIntArrayExtra("features")
                             ?.map { DeviceModelRegistry.featureName(it) }
                             ?: emptyList()
+                        podProfileText = p1.getStringExtra("profile_text")
+                        podDeviceName = p1.getStringExtra("device_name")
                     }
 
                     OppoPodsAction.ACTION_PODS_CONNECTED -> {
@@ -1006,6 +1010,8 @@ fun MainUI(
                         modelName = podModelName,
                         modelId = podModelId,
                         featureNames = podFeatures,
+                        profileText = podProfileText,
+                        deviceName = podDeviceName,
                     )
                 }
             }
