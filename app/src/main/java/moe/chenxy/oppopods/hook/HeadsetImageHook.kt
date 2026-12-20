@@ -60,6 +60,18 @@ object HeadsetImageHook : HookContext() {
             }.onFailure { Log.w(TAG, "$className.$methodName hook failed", it) }
         }
         runCatching {
+            val cl = findClass("java.lang.ClassLoader")
+            cl.declaredMethods.filter { it.name == "loadClass" && it.parameterTypes.size == 1 }.forEach { method ->
+                method.isAccessible = true
+                hookAfter(method) {
+                    val name = args.getOrNull(0) as? String ?: return@hookAfter
+                    if (name.contains("Headset") || name.contains("EncryptionUtil")) {
+                        Log.i(TAG, "loadClass $name")
+                    }
+                }
+            }
+        }.onFailure { Log.w(TAG, "loadClass probe failed", it) }
+        runCatching {
             val cls = findClass("android.widget.ImageView")
             cls.declaredMethods.filter { it.name == "setImageDrawable" }.forEach { method ->
                 method.isAccessible = true
