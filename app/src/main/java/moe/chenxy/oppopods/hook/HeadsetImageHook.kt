@@ -65,7 +65,9 @@ object HeadsetImageHook : HookContext() {
                 method.isAccessible = true
                 hookAfter(method) {
                     val activity = instance as? android.app.Activity ?: return@hookAfter
-                    if (!activity.javaClass.name.contains("Headset")) return@hookAfter
+                    Log.i(TAG, "activity resume ${activity.javaClass.name} pkg=$packageName")
+                    val n = activity.javaClass.name
+                    if (!n.contains("Headset") && !n.contains("Popup") && !n.contains("Earphone") && !n.contains("Device")) return@hookAfter
                     Log.i(TAG, "headset activity resume ${activity.javaClass.name}")
                     val root = activity.window?.decorView ?: return@hookAfter
                     root.postDelayed({
@@ -231,10 +233,16 @@ object HeadsetImageHook : HookContext() {
     private fun loadPink(context: Context): Drawable? {
         pinkDrawable?.let { return it }
         return runCatching {
-            val moduleContext = context.createPackageContext(MODULE_PACKAGE, 0)
-            val resId = moduleContext.resources.getIdentifier("img_box", "drawable", MODULE_PACKAGE)
-            if (resId == 0) return null
-            val bitmap = BitmapFactory.decodeResource(moduleContext.resources, resId) ?: return null
+            val stream = HeadsetImageHook::class.java.classLoader
+                ?.getResourceAsStream("res/drawable-nodpi/img_box.png")
+            val bitmap = if (stream != null) {
+                BitmapFactory.decodeStream(stream)
+            } else {
+                val moduleContext = context.createPackageContext(MODULE_PACKAGE, 0)
+                val resId = moduleContext.resources.getIdentifier("img_box", "drawable", MODULE_PACKAGE)
+                if (resId == 0) return null
+                BitmapFactory.decodeResource(moduleContext.resources, resId)
+            } ?: return null
             BitmapDrawable(context.resources, bitmap).also { pinkDrawable = it }
         }.onFailure { Log.w(TAG, "load pink image failed", it) }.getOrNull()
     }
