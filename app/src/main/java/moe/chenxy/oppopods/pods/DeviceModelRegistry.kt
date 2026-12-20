@@ -83,14 +83,14 @@ object DeviceModelRegistry {
             modelId = "XT2643-1",
             internalName = "uke",
             marketName = "Moto Buds 2",
-            features = setOf(101, 104, 116, 117, 121, 109, 110, 112, 113, 114, 120, 115, 122, 123),
+            features = setOf(101, 104, 105, 116, 117, 121, 109, 110, 112, 113, 114, 120, 115, 122, 123),
         ),
         // China-market moto buds 2 (XT2623-1) is the same hardware as XT2643-1 "uke".
         ModelInfo(
             modelId = "XT2623-1",
             internalName = "uke",
             marketName = "Moto Buds 2",
-            features = setOf(101, 104, 116, 117, 121, 109, 110, 112, 113, 114, 120, 115, 122, 123),
+            features = setOf(101, 104, 105, 116, 117, 121, 109, 110, 112, 113, 114, 120, 115, 122, 123),
         ),
         ModelInfo(
             modelId = "XT2443-1",
