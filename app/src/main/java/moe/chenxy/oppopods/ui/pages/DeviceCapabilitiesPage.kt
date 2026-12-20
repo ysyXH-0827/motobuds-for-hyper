@@ -32,6 +32,8 @@ fun DeviceCapabilitiesPage(
     modelName: String? = null,
     modelId: String? = null,
     featureNames: List<String> = emptyList(),
+    profileText: String? = null,
+    deviceName: String? = null,
 ) {
     val overrideValues = listOf(
         ConfigManager.CAPABILITY_OVERRIDE_AUTO,
@@ -63,6 +65,12 @@ fun DeviceCapabilitiesPage(
                     )
                     if (modelId != null) {
                         Text(text = modelId, modifier = Modifier.padding(top = 2.dp))
+                    }
+                    if (!deviceName.isNullOrEmpty()) {
+                        Text(text = "BT name: " + deviceName, modifier = Modifier.padding(top = 2.dp))
+                    }
+                    if (!profileText.isNullOrEmpty()) {
+                        Text(text = "Profile: " + profileText, modifier = Modifier.padding(top = 2.dp))
                     }
                     if (featureNames.isNotEmpty()) {
                         Text(
