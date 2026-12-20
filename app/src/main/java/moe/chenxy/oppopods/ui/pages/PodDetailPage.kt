@@ -69,6 +69,7 @@ fun PodDetailPage(
     spatialSoundSupported: Boolean = false,
     adaptiveModeEnabled: Boolean = true,
     eqPreset: Int = -1,
+    availableEqPresets: List<Int> = EqPreset.DEFAULT,
     onEqPresetChange: (Int) -> Unit = {},
     boxImagePath: String? = null,
     ancIntensity: Float = 0.5f,
@@ -141,6 +142,8 @@ fun PodDetailPage(
                     spatialSoundSupported = spatialSoundSupported,
                     adaptiveModeEnabled = adaptiveModeEnabled,
                     eqPreset = eqPreset,
+            availableEqPresets = availableEqPresets,
+                    availableEqPresets = availableEqPresets,
                     onEqPresetChange = onEqPresetChange,
                     ancIntensity = ancIntensity,
                     onAncIntensityChange = onAncIntensityChange,
@@ -194,6 +197,7 @@ fun PodDetailPage(
             spatialSoundSupported = spatialSoundSupported,
             adaptiveModeEnabled = adaptiveModeEnabled,
             eqPreset = eqPreset,
+            availableEqPresets = availableEqPresets,
             onEqPresetChange = onEqPresetChange,
             ancIntensity = ancIntensity,
             onAncIntensityChange = onAncIntensityChange,
@@ -238,6 +242,7 @@ private fun LazyListScope.podControlItems(
     spatialSoundSupported: Boolean,
     adaptiveModeEnabled: Boolean,
     eqPreset: Int,
+    availableEqPresets: List<Int> = EqPreset.DEFAULT,
     onEqPresetChange: (Int) -> Unit,
     ancIntensity: Float,
     onAncIntensityChange: (Float) -> Unit,
@@ -312,27 +317,23 @@ private fun LazyListScope.podControlItems(
                     }
                 )
             }
-            val eqOptions = listOf(
-                stringResource(R.string.eq_preset_authentic),
-                stringResource(R.string.eq_preset_detail),
-                stringResource(R.string.eq_preset_vocal),
-                stringResource(R.string.eq_preset_bass),
-                stringResource(R.string.eq_preset_dynaudio),
+            val eqNameById = mapOf(
+                EqPreset.AUTHENTIC to stringResource(R.string.eq_preset_authentic),
+                EqPreset.DETAIL to stringResource(R.string.eq_preset_detail),
+                EqPreset.VOCAL to stringResource(R.string.eq_preset_vocal),
+                EqPreset.BASS to stringResource(R.string.eq_preset_bass),
+                EqPreset.BALANCED to stringResource(R.string.eq_preset_balanced),
+                EqPreset.CUSTOM to stringResource(R.string.eq_preset_dynaudio),
             )
-            val currentEqName = when (eqPreset) {
-                EqPreset.AUTHENTIC -> eqOptions[0]
-                EqPreset.DETAIL -> eqOptions[1]
-                EqPreset.VOCAL -> eqOptions[2]
-                EqPreset.BASS -> eqOptions[3]
-                EqPreset.CUSTOM -> eqOptions[4]
-                else -> stringResource(R.string.eq_preset_summary)
-            }
+            val eqIds = availableEqPresets.filter { it in eqNameById }
+                .ifEmpty { EqPreset.DEFAULT }
+            val eqOptions = eqIds.map { eqNameById.getValue(it) }
             OverlayDropdownPreference(
                 title = stringResource(R.string.eq_preset_title),
-                summary = currentEqName,
+                summary = eqNameById[eqPreset] ?: stringResource(R.string.eq_preset_summary),
                 items = eqOptions,
-                selectedIndex = EqPreset.ALL.indexOf(eqPreset).coerceAtLeast(0),
-                onSelectedIndexChange = { onEqPresetChange(EqPreset.ALL[it]) }
+                selectedIndex = eqIds.indexOf(eqPreset).coerceAtLeast(0),
+                onSelectedIndexChange = { onEqPresetChange(eqIds[it]) }
             )
         }
     }
