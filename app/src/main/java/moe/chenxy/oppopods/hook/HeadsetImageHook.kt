@@ -67,6 +67,21 @@ object HeadsetImageHook : HookContext() {
                     Log.d(TAG, "replaced headset bitmap ${bitmap.width}x${bitmap.height}")
                 }
             }
+            // Compose/Coil paths decode bitmaps directly without ImageView.
+            val bf = findClass("android.graphics.BitmapFactory")
+            bf.declaredMethods.filter { it.name == "decodeResource" || it.name == "decodeStream" || it.name == "decodeByteArray" }.forEach { method ->
+                method.isAccessible = true
+                hookAfter(method) {
+                    val bitmap = result as? android.graphics.Bitmap ?: return@hookAfter
+                    if (bitmap.width < 400 || bitmap.height < 250) return@hookAfter
+                    // Only swap near-square/wide product renders, not wallpapers.
+                    if (bitmap.width > bitmap.height * 2) return@hookAfter
+                    val ctx = currentContext() ?: return@hookAfter
+                    val pink = loadPink(ctx) as? BitmapDrawable ?: return@hookAfter
+                    result = pink.bitmap
+                    Log.d(TAG, "replaced decoded bitmap ${bitmap.width}x${bitmap.height}")
+                }
+            }
         }.onFailure { Log.w(TAG, "headset image hook failed", it) }
     }
 
@@ -75,6 +90,11 @@ object HeadsetImageHook : HookContext() {
         val h = maxOf(drawable.intrinsicHeight, view.height)
         return w >= 400 && h >= 250
     }
+
+    private fun currentContext(): Context? = runCatching {
+        val at = Class.forName("android.app.ActivityThread")
+        at.getMethod("currentApplication").invoke(null) as? Context
+    }.getOrNull()
 
     private fun loadPink(context: Context): Drawable? {
         pinkDrawable?.let { return it }
