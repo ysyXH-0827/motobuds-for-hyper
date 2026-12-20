@@ -123,16 +123,18 @@ object DeviceModelRegistry {
         val count = payload[0].toInt() and 0xFF
         if (payload.size - 1 >= count && count > 0) {
             val ids = payload.drop(1).take(count).map { it.toInt() and 0xFF }
-            if (ids.all { it in known }) return ids.toSet()
+                .filter { it in known }
+            if (ids.isNotEmpty()) return ids.toSet()
         }
         if (payload.size % 2 == 0) {
             val ids = payload.toList().chunked(2).map {
                 (it[0].toInt() and 0xFF) or ((it[1].toInt() and 0xFF) shl 8)
             }
-            if (ids.isNotEmpty() && ids.all { it in known }) return ids.toSet()
+            val knownIds = ids.filter { it in known }
+            if (knownIds.isNotEmpty()) return knownIds.toSet()
         }
-        val ids = payload.map { it.toInt() and 0xFF }
-        if (ids.all { it in known }) return ids.toSet()
+        val ids = payload.map { it.toInt() and 0xFF }.filter { it in known }
+        if (ids.isNotEmpty()) return ids.toSet()
         return emptySet()
     }
 
