@@ -477,51 +477,36 @@ fun MainUI(
             NoiseControlMode.TRANSPARENCY -> 3
             NoiseControlMode.ADAPTIVE -> 4
         }
-        Intent(OppoPodsAction.ACTION_ANC_SELECT).apply {
-            this.putExtra("status", status)
-            setPackage("com.android.bluetooth")
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            context.sendBroadcast(this)
+        sendBluetoothModuleBroadcast(context, OppoPodsAction.ACTION_ANC_SELECT) {
+            putExtra("status", status)
         }
     }
 
     fun setGameMode(enabled: Boolean) {
         gameMode.value = enabled
-        Intent(OppoPodsAction.ACTION_GAME_MODE_SET).apply {
-            this.putExtra("enabled", enabled)
-            setPackage("com.android.bluetooth")
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            context.sendBroadcast(this)
+        sendBluetoothModuleBroadcast(context, OppoPodsAction.ACTION_GAME_MODE_SET) {
+            putExtra("enabled", enabled)
         }
     }
 
     fun setVolumeBoost(enabled: Boolean) {
         volumeBoost.value = enabled
-        Intent(OppoPodsAction.ACTION_VOLUME_BOOST_SET).apply {
-            this.putExtra("enabled", enabled)
-            setPackage("com.android.bluetooth")
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            context.sendBroadcast(this)
+        sendBluetoothModuleBroadcast(context, OppoPodsAction.ACTION_VOLUME_BOOST_SET) {
+            putExtra("enabled", enabled)
         }
     }
 
     fun setHiResMode(enabled: Boolean) {
         hiResMode.value = enabled
-        Intent(OppoPodsAction.ACTION_HI_RES_MODE_SET).apply {
-            this.putExtra("enabled", enabled)
-            setPackage("com.android.bluetooth")
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            context.sendBroadcast(this)
+        sendBluetoothModuleBroadcast(context, OppoPodsAction.ACTION_HI_RES_MODE_SET) {
+            putExtra("enabled", enabled)
         }
     }
 
     fun setTransparencyVocalEnhancement(enabled: Boolean) {
         transparencyVocalEnhancement.value = enabled
-        Intent(OppoPodsAction.ACTION_TRANSPARENCY_VOCAL_ENHANCEMENT_SET).apply {
-            this.putExtra("enabled", enabled)
-            setPackage("com.android.bluetooth")
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            context.sendBroadcast(this)
+        sendBluetoothModuleBroadcast(context, OppoPodsAction.ACTION_TRANSPARENCY_VOCAL_ENHANCEMENT_SET) {
+            putExtra("enabled", enabled)
         }
     }
 
@@ -559,31 +544,22 @@ fun MainUI(
         val normalizedMode = mode.coerceIn(ConfigManager.SPATIAL_AUDIO_OFF, ConfigManager.SPATIAL_AUDIO_HEAD_TRACKING)
         spatialAudioMode.value = normalizedMode
         prefs.edit().putInt("spatial_audio_mode", normalizedMode).apply()
-        Intent(OppoPodsAction.ACTION_SPATIAL_AUDIO_SET).apply {
-            this.putExtra("mode", normalizedMode)
-            setPackage("com.android.bluetooth")
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            context.sendBroadcast(this)
+        sendBluetoothModuleBroadcast(context, OppoPodsAction.ACTION_SPATIAL_AUDIO_SET) {
+            putExtra("mode", normalizedMode)
         }
     }
 
     fun setEqPreset(preset: Int) {
         eqPreset.value = preset
-        Intent(OppoPodsAction.ACTION_EQ_PRESET_SET).apply {
-            this.putExtra("preset", preset)
-            setPackage("com.android.bluetooth")
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            context.sendBroadcast(this)
+        sendBluetoothModuleBroadcast(context, OppoPodsAction.ACTION_EQ_PRESET_SET) {
+            putExtra("preset", preset)
         }
     }
 
     fun setDualDeviceConnection(enabled: Boolean) {
         dualDeviceConnection.value = enabled
-        Intent(OppoPodsAction.ACTION_DUAL_DEVICE_CONNECTION_SET).apply {
-            this.putExtra("enabled", enabled)
-            setPackage("com.android.bluetooth")
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            context.sendBroadcast(this)
+        sendBluetoothModuleBroadcast(context, OppoPodsAction.ACTION_DUAL_DEVICE_CONNECTION_SET) {
+            putExtra("enabled", enabled)
         }
     }
 
