@@ -60,11 +60,13 @@ object HeadsetImageHook : HookContext() {
             }.onFailure { Log.w(TAG, "$className.$methodName hook failed", it) }
         }
         runCatching {
-            val act = findClass("com.android.settings.bluetooth.MiuiHeadsetActivity")
+            val act = findClass("android.app.Activity")
             act.declaredMethods.filter { it.name == "onResume" }.forEach { method ->
                 method.isAccessible = true
                 hookAfter(method) {
                     val activity = instance as? android.app.Activity ?: return@hookAfter
+                    if (!activity.javaClass.name.contains("Headset")) return@hookAfter
+                    Log.i(TAG, "headset activity resume ${activity.javaClass.name}")
                     val root = activity.window?.decorView ?: return@hookAfter
                     root.postDelayed({
                         fun walk(v: android.view.View, depth: Int) {
