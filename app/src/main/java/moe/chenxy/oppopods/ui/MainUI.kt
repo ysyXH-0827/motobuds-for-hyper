@@ -186,6 +186,7 @@ fun MainUI(
     val spatialAudioMode = remember { mutableStateOf(prefs.getInt("spatial_audio_mode", ConfigManager.SPATIAL_AUDIO_OFF)) }
     val eqPreset = remember { mutableStateOf(-1) }
     val availableEqPresets = remember { mutableStateOf(moe.chenxy.oppopods.pods.EqPreset.DEFAULT) }
+    val reportedFeatures = remember { mutableStateOf<Set<Int>>(emptySet()) }
     val earphonePrefs = remember { mutableStateOf(PodImagePrefs.load(prefs)) }
     val adaptiveCapabilityOverride = remember { mutableStateOf(appConfig.adaptiveCapabilityOverride) }
     val spatialAudioCapabilityOverride = remember { mutableStateOf(appConfig.spatialAudioCapabilityOverride) }
@@ -208,6 +209,7 @@ fun MainUI(
         spatialSoundSwitchOverride = spatialSoundSwitchCapabilityOverride.value,
         ancImplementationOverride = ancImplementationCapabilityOverride.value,
         modelId = podModelId,
+        reportedFeatures = reportedFeatures.value,
     )
 
     LaunchedEffect(displayTitle, displayCapabilities) {
@@ -306,6 +308,11 @@ fun MainUI(
 
                     OppoPodsAction.ACTION_PODS_EQ_PRESET_CHANGED -> {
                         eqPreset.value = p1.getIntExtra("preset", -1)
+                    }
+
+                    OppoPodsAction.ACTION_PODS_FEATURES_REPORTED -> {
+                        val features = p1.getIntArrayExtra("features")?.toSet().orEmpty()
+                        if (features.isNotEmpty()) reportedFeatures.value = features
                     }
 
                     OppoPodsAction.ACTION_PODS_EQ_PRESETS_AVAILABLE -> {
@@ -419,6 +426,7 @@ fun MainUI(
             addAction(OppoPodsAction.ACTION_PODS_SPATIAL_AUDIO_CHANGED)
             addAction(OppoPodsAction.ACTION_PODS_EQ_PRESET_CHANGED)
             addAction(OppoPodsAction.ACTION_PODS_EQ_PRESETS_AVAILABLE)
+            addAction(OppoPodsAction.ACTION_PODS_FEATURES_REPORTED)
             addAction(OppoPodsAction.ACTION_PODS_DUAL_DEVICE_CONNECTION_CHANGED)
             addAction(OppoPodsAction.ACTION_PODS_DEVICE_INFO_CHANGED)
             addAction(OppoPodsAction.ACTION_PODS_STATE_SYNCED)
