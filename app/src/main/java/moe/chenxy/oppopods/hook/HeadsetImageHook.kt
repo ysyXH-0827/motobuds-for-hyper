@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
-import android.util.Log
 import android.widget.ImageView
 
 /**
@@ -23,6 +22,7 @@ object HeadsetImageHook : HookContext() {
     private var replacing = false
 
     override fun onHook() {
+        Log.i(TAG, "image hook loaded in ${packageName}")
         runCatching {
             val cls = findClass("android.widget.ImageView")
             cls.declaredMethods.filter { it.name == "setImageDrawable" }.forEach { method ->
@@ -36,7 +36,7 @@ object HeadsetImageHook : HookContext() {
                     replacing = true
                     runCatching { view.setImageDrawable(pink.constantState?.newDrawable()?.mutate() ?: pink) }
                     replacing = false
-                    Log.d(TAG, "replaced headset image ${drawable.intrinsicWidth}x${drawable.intrinsicHeight}")
+                    Log.i(TAG, "replaced headset image ${drawable.intrinsicWidth}x${drawable.intrinsicHeight}")
                 }
             }
             cls.declaredMethods.filter { it.name == "setImageResource" }.forEach { method ->
@@ -50,7 +50,7 @@ object HeadsetImageHook : HookContext() {
                     replacing = true
                     runCatching { view.setImageDrawable(pink.constantState?.newDrawable()?.mutate() ?: pink) }
                     replacing = false
-                    Log.d(TAG, "replaced headset image resource")
+                    Log.i(TAG, "replaced headset image resource")
                 }
             }
             cls.declaredMethods.filter { it.name == "setImageBitmap" }.forEach { method ->
@@ -64,7 +64,7 @@ object HeadsetImageHook : HookContext() {
                     replacing = true
                     runCatching { view.setImageDrawable(pink.constantState?.newDrawable()?.mutate() ?: pink) }
                     replacing = false
-                    Log.d(TAG, "replaced headset bitmap ${bitmap.width}x${bitmap.height}")
+                    Log.i(TAG, "replaced headset bitmap ${bitmap.width}x${bitmap.height}")
                 }
             }
             // Compose/Coil paths decode bitmaps directly without ImageView.
@@ -79,7 +79,7 @@ object HeadsetImageHook : HookContext() {
                     val ctx = currentContext() ?: return@hookAfter
                     val pink = loadPink(ctx) as? BitmapDrawable ?: return@hookAfter
                     result = pink.bitmap
-                    Log.d(TAG, "replaced decoded bitmap ${bitmap.width}x${bitmap.height}")
+                    Log.i(TAG, "replaced decoded bitmap ${bitmap.width}x${bitmap.height}")
                 }
             }
         }.onFailure { Log.w(TAG, "headset image hook failed", it) }
