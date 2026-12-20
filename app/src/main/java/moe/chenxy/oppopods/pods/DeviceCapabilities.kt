@@ -45,18 +45,25 @@ fun detectDeviceCapabilities(
     spatialSoundSwitchOverride: Int = ConfigManager.CAPABILITY_OVERRIDE_AUTO,
     ancImplementationOverride: Int = ConfigManager.CAPABILITY_OVERRIDE_AUTO,
     modelId: String? = null,
+    reportedFeatures: Set<Int> = emptySet(),
 ): DeviceCapabilities {
     val model = DeviceModelRegistry.find(modelId = modelId, deviceName = deviceName)
 
-    val adaptiveAuto = model?.supports(DeviceModelRegistry.FEATURE_ADAPTIVE_HEARING)
+    // Features the earbuds themselves reported (0x001) win over the model table.
+    fun reported(feature: Int): Boolean? =
+        if (reportedFeatures.isEmpty()) null else feature in reportedFeatures
+    val adaptiveAuto = reported(DeviceModelRegistry.FEATURE_ADAPTIVE_HEARING)
+        ?: model?.supports(DeviceModelRegistry.FEATURE_ADAPTIVE_HEARING)
         ?: isAdaptiveSupportedByName(deviceName)
-    val spatialAudioAuto = model?.supports(DeviceModelRegistry.FEATURE_SPATIAL_AUDIO)
+    val spatialAudioAuto = reported(DeviceModelRegistry.FEATURE_SPATIAL_AUDIO)
+        ?: model?.supports(DeviceModelRegistry.FEATURE_SPATIAL_AUDIO)
         ?: isSpatialAudioSupportedByName(deviceName)
-    val spatialSoundSwitchAuto = if (model != null) {
-        model.supports(DeviceModelRegistry.FEATURE_SPATIAL_AUDIO)
-    } else {
-        isSpatialSoundSwitchSupportedByName(deviceName)
-    }
+    val spatialSoundSwitchAuto = reported(DeviceModelRegistry.FEATURE_SPATIAL_AUDIO)
+        ?: if (model != null) {
+            model.supports(DeviceModelRegistry.FEATURE_SPATIAL_AUDIO)
+        } else {
+            isSpatialSoundSwitchSupportedByName(deviceName)
+        }
     // Known models are not "legacy" ANC devices; only the name fallback can report legacy.
     val legacyAncAuto = if (model != null) false else isLegacyAncDeviceByName(deviceName)
 
