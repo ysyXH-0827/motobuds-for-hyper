@@ -104,6 +104,7 @@ object RfcommController {
     @Volatile private var currentSpatialAudioMode: Int = SpatialAudioMode.OFF
     @Volatile private var currentEqPreset: Int = -1
     @Volatile private var availableEqPresets: List<Int> = EqPreset.DEFAULT
+    @Volatile private var reportedFeatures: Set<Int> = emptySet()
     @Volatile private var currentModelId: String? = null
     @Volatile private var currentHiResMode: Boolean = false
     @Volatile private var currentDualDeviceConnection: Boolean = false
@@ -268,6 +269,11 @@ object RfcommController {
                 changeUISpatialAudioStatus(currentSpatialAudioMode)
                 changeUIEqPreset(currentEqPreset)
                 changeUIAvailableEqPresets(availableEqPresets)
+                if (reportedFeatures.isNotEmpty()) {
+                    sendAppStatusBroadcast(OppoPodsAction.ACTION_PODS_FEATURES_REPORTED) {
+                        this.putExtra("features", reportedFeatures.toIntArray())
+                    }
+                }
                 changeUIDualDeviceConnectionStatus(currentDualDeviceConnection)
                 if (_device != null && isConnected) {
                     sendAppStatusBroadcast(OppoPodsAction.ACTION_PODS_CONNECTED) {
@@ -999,8 +1005,15 @@ object RfcommController {
             // log raw bytes so it can be decoded from a real device.
             Cmd.GET_SUPPORT_FEATURES -> {
                 val hex = payload?.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) } ?: "null"
-                Log.d(TAG, "Support features payload: $hex")
-                RfcommLog.i(mContext, TAG, "Support features payload: $hex")
+                val features = DeviceModelRegistry.parseSupportFeatures(payload)
+                Log.d(TAG, "Support features payload: $hex -> $features")
+                RfcommLog.i(mContext, TAG, "Support features: $features (raw $hex)")
+                if (features.isNotEmpty()) {
+                    reportedFeatures = features
+                    sendAppStatusBroadcast(OppoPodsAction.ACTION_PODS_FEATURES_REPORTED) {
+                        this.putExtra("features", features.toIntArray())
+                    }
+                }
             }
             // Available EQ sets (0x301): [count, id...]
             Cmd.GET_AVAILABLE_EQ_SETS -> {
