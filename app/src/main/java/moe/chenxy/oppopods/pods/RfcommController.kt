@@ -1323,6 +1323,7 @@ object RfcommController {
             spatialSoundSwitchOverride = ConfigManager.spatialSoundSwitchCapabilityOverride(),
             ancImplementationOverride = ConfigManager.ancImplementationCapabilityOverride(),
             modelId = currentModelId,
+            reportedFeatures = reportedFeatures,
         )
     }
 
