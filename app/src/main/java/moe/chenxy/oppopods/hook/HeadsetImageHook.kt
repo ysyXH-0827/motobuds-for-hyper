@@ -87,7 +87,9 @@ object HeadsetImageHook : HookContext() {
                         }
                         walk(root, 0)
                         runCatching {
-                            val pink = loadPink(activity) ?: return@runCatching
+                            val pink = loadPink(activity)
+                            Log.i(TAG, "overlay pink=${pink != null} root=${root.javaClass.name} ${root.width}x${root.height}")
+                            if (pink == null) return@runCatching
                             val overlay = ImageView(activity).apply {
                                 setImageDrawable(pink.constantState?.newDrawable()?.mutate() ?: pink)
                                 scaleType = ImageView.ScaleType.FIT_CENTER
@@ -113,7 +115,7 @@ object HeadsetImageHook : HookContext() {
                 method.isAccessible = true
                 hookAfter(method) {
                     val name = args.getOrNull(0) as? String ?: return@hookAfter
-                    if (name.contains("Headset") || name.contains("EncryptionUtil")) {
+                    if (name.contains("Headset") || name.contains("EncryptionUtil") || name.contains("compose") || name.contains("Compose")) {
                         Log.i(TAG, "loadClass $name")
                     }
                 }
