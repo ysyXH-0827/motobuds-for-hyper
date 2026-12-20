@@ -187,7 +187,9 @@ object SpatialAudioMode {
 
 /** EQ preset IDs for MotoBuds. */
 object EqPreset {
-    const val AUTHENTIC = 0
+    // moto buds 2 (uke): preset 0 is rejected by firmware; the flat/balanced
+    // preset is 4 (verified on XT2623-1, official app shows 均衡).
+    const val AUTHENTIC = 4
     const val DETAIL = 1
     const val VOCAL = 2
     const val BASS = 3
