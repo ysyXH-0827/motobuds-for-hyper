@@ -83,14 +83,14 @@ object DeviceModelRegistry {
             modelId = "XT2643-1",
             internalName = "uke",
             marketName = "Moto Buds 2",
-            features = setOf(101, 104, 106, 116, 117, 121, 109, 110, 112, 113, 114, 120, 115, 122, 123),
+            features = setOf(101, 104, 116, 117, 121, 109, 110, 112, 113, 114, 120, 115, 122, 123),
         ),
         // China-market moto buds 2 (XT2623-1) is the same hardware as XT2643-1 "uke".
         ModelInfo(
             modelId = "XT2623-1",
             internalName = "uke",
             marketName = "Moto Buds 2",
-            features = setOf(101, 104, 106, 116, 117, 121, 109, 110, 112, 113, 114, 120, 115, 122, 123),
+            features = setOf(101, 104, 116, 117, 121, 109, 110, 112, 113, 114, 120, 115, 122, 123),
         ),
         ModelInfo(
             modelId = "XT2443-1",
@@ -111,6 +111,30 @@ object DeviceModelRegistry {
             features = setOf(104, 116, 117, 121, 106, 109, 110, 112, 113, 114, 120),
         ),
     )
+
+    /**
+     * Parses a GET_SUPPORT_FEATURES (0x001) payload. Handles the two layouts
+     * seen in this protocol family: [count, id...] with 1-byte ids, and a
+     * bare list of 2-byte little-endian ids. Returns empty when neither fits.
+     */
+    fun parseSupportFeatures(payload: ByteArray?): Set<Int> {
+        if (payload == null || payload.isEmpty()) return emptySet()
+        val known = FEATURE_NAMES.keys
+        val count = payload[0].toInt() and 0xFF
+        if (payload.size - 1 >= count && count > 0) {
+            val ids = payload.drop(1).take(count).map { it.toInt() and 0xFF }
+            if (ids.all { it in known }) return ids.toSet()
+        }
+        if (payload.size % 2 == 0) {
+            val ids = payload.toList().chunked(2).map {
+                (it[0].toInt() and 0xFF) or ((it[1].toInt() and 0xFF) shl 8)
+            }
+            if (ids.isNotEmpty() && ids.all { it in known }) return ids.toSet()
+        }
+        val ids = payload.map { it.toInt() and 0xFF }
+        if (ids.all { it in known }) return ids.toSet()
+        return emptySet()
+    }
 
     fun featureName(feature: Int): String = FEATURE_NAMES[feature] ?: "feature_" + feature
 
