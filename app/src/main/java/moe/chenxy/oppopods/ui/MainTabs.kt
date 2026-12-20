@@ -254,7 +254,6 @@ internal fun MainTabsScaffold(
                         onSpatialAudioModeChange = onSpatialAudioModeChange,
                         eqPreset = eqPreset,
             availableEqPresets = availableEqPresets,
-                        availableEqPresets = availableEqPresets,
                         onEqPresetChange = onEqPresetChange,
                         displayDualDeviceConnection = displayDualDeviceConnection,
                         onDualDeviceConnectionChange = onDualDeviceConnectionChange,
