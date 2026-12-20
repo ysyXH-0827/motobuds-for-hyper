@@ -60,6 +60,32 @@ object HeadsetImageHook : HookContext() {
             }.onFailure { Log.w(TAG, "$className.$methodName hook failed", it) }
         }
         runCatching {
+            val act = findClass("com.android.settings.bluetooth.MiuiHeadsetActivity")
+            act.declaredMethods.filter { it.name == "onResume" }.forEach { method ->
+                method.isAccessible = true
+                hookAfter(method) {
+                    val activity = instance as? android.app.Activity ?: return@hookAfter
+                    val root = activity.window?.decorView ?: return@hookAfter
+                    root.postDelayed({
+                        fun walk(v: android.view.View, depth: Int) {
+                            Log.i(TAG, "view ${"  ".repeat(depth)}${v.javaClass.name} ${v.width}x${v.height}")
+                            if (v is ImageView && v.width >= 300 && v.height >= 200) {
+                                val pink = loadPink(v.context)
+                                if (pink != null) {
+                                    v.setImageDrawable(pink.constantState?.newDrawable()?.mutate() ?: pink)
+                                    Log.i(TAG, "replaced activity ImageView ${v.width}x${v.height}")
+                                }
+                            }
+                            if (v is android.view.ViewGroup) {
+                                for (i in 0 until v.childCount) walk(v.getChildAt(i), depth + 1)
+                            }
+                        }
+                        walk(root, 0)
+                    }, 800)
+                }
+            }
+        }.onFailure { Log.w(TAG, "MiuiHeadsetActivity hook failed", it) }
+        runCatching {
             val cl = findClass("java.lang.ClassLoader")
             cl.declaredMethods.filter { it.name == "loadClass" && it.parameterTypes.size == 1 }.forEach { method ->
                 method.isAccessible = true
