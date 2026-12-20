@@ -71,7 +71,10 @@ object HeadsetImageHook : HookContext() {
                     root.postDelayed({
                         fun walk(v: android.view.View, depth: Int) {
                             Log.i(TAG, "view ${"  ".repeat(depth)}${v.javaClass.name} ${v.width}x${v.height}")
-                            if (v is ImageView && v.width >= 300 && v.height >= 200) {
+                            if (v is ImageView) {
+                                Log.i(TAG, "imageview ${v.width}x${v.height} drawable=${v.drawable?.intrinsicWidth}x${v.drawable?.intrinsicHeight} ${v.drawable?.javaClass?.name}")
+                            }
+                            if (v is ImageView && v.width >= 100 && v.height >= 100) {
                                 val pink = loadPink(v.context)
                                 if (pink != null) {
                                     v.setImageDrawable(pink.constantState?.newDrawable()?.mutate() ?: pink)
