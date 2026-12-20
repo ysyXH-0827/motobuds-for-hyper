@@ -73,6 +73,7 @@ object HeadsetImageHook : HookContext() {
                     val root = activity.window?.decorView ?: return@hookAfter
                     root.postDelayed({
                         fun walk(v: android.view.View, depth: Int) {
+                            if (depth > 12) return
                             Log.i(TAG, "view ${"  ".repeat(depth)}${v.javaClass.name} ${v.width}x${v.height}")
                             if (v is ImageView) {
                                 Log.i(TAG, "imageview ${v.width}x${v.height} drawable=${v.drawable?.intrinsicWidth}x${v.drawable?.intrinsicHeight} ${v.drawable?.javaClass?.name}")
@@ -112,18 +113,6 @@ object HeadsetImageHook : HookContext() {
                 }
             }
         }.onFailure { Log.w(TAG, "MiuiHeadsetActivity hook failed", it) }
-        runCatching {
-            val cl = findClass("java.lang.ClassLoader")
-            cl.declaredMethods.filter { it.name == "loadClass" && it.parameterTypes.size == 1 }.forEach { method ->
-                method.isAccessible = true
-                hookAfter(method) {
-                    val name = args.getOrNull(0) as? String ?: return@hookAfter
-                    if (name.contains("Headset") || name.contains("EncryptionUtil") || name.contains("compose") || name.contains("Compose")) {
-                        Log.i(TAG, "loadClass $name")
-                    }
-                }
-            }
-        }.onFailure { Log.w(TAG, "loadClass probe failed", it) }
         runCatching {
             val cls = findClass("android.widget.ImageView")
             cls.declaredMethods.filter { it.name == "setImageDrawable" }.forEach { method ->
