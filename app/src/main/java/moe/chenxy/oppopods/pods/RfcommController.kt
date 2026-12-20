@@ -1306,6 +1306,8 @@ object RfcommController {
             putExtra("model_name", model?.marketName)
             putExtra("internal_name", model?.internalName)
             putExtra("features", model?.features?.toIntArray() ?: IntArray(0))
+            putExtra("profile_text", text)
+            putExtra("device_name", cachedDeviceName)
         }
     }
 
