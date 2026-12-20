@@ -995,6 +995,13 @@ object RfcommController {
                     changeUIDualDeviceConnectionStatus(enabled)
                 }
             }
+            // Supported features (0x001): payload format not yet documented;
+            // log raw bytes so it can be decoded from a real device.
+            Cmd.GET_SUPPORT_FEATURES -> {
+                val hex = payload?.joinToString(" ") { "%02X".format(it.toInt() and 0xFF) } ?: "null"
+                Log.d(TAG, "Support features payload: $hex")
+                RfcommLog.i(mContext, TAG, "Support features payload: $hex")
+            }
             // Available EQ sets (0x301): [count, id...]
             Cmd.GET_AVAILABLE_EQ_SETS -> {
                 val presets = EqPreset.parseAvailable(payload)
