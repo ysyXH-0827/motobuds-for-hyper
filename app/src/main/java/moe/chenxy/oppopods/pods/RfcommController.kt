@@ -1399,6 +1399,7 @@ object RfcommController {
     private val syncExpectations: List<Pair<Int, ByteArray>>
         get() = listOf(
             Cmd.GET_PROFILE_VERSION to Enums.QUERY_PROFILE_VERSION,
+            Cmd.GET_SUPPORT_FEATURES to Enums.QUERY_SUPPORT_FEATURES,
             Cmd.GET_BATTERY_LEVEL to Enums.QUERY_BATTERY,
             Cmd.GET_CURRENT_ANC_MODE to Enums.QUERY_ANC,
             Cmd.GET_GAME_MODE to Enums.QUERY_GAME_MODE,
