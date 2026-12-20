@@ -315,6 +315,7 @@ object RfcommController {
             }
             OppoPodsAction.ACTION_EQ_PRESET_SET -> {
                 val preset = intent.getIntExtra("preset", -1)
+                RfcommLog.i(mContext, TAG, "EQ preset set received: $preset")
                 if (preset in EqPreset.ALL) setEqPreset(preset)
             }
             OppoPodsAction.ACTION_DUAL_DEVICE_CONNECTION_SET -> {
@@ -992,6 +993,7 @@ object RfcommController {
                     val preset = payload[0].toInt() and 0xFF
                     if (preset in EqPreset.ALL) {
                         Log.d(TAG, "EQ preset received: $preset")
+                        RfcommLog.i(mContext, TAG, "EQ preset from earbuds: $preset")
                         currentEqPreset = preset
                         changeUIEqPreset(preset)
                     }
@@ -1242,6 +1244,7 @@ object RfcommController {
         }
         val packet = Enums.eqPresetPacket(presetId)
         Log.i(TAG, "setEqPreset: $presetId, packet=${packet.toHexString(HexFormat.UpperCase)}")
+        RfcommLog.i(mContext, TAG, "setEqPreset: $presetId")
         currentEqPreset = presetId
         changeUIEqPreset(presetId)
         scope.launch {
