@@ -27,13 +27,15 @@ object HeadsetImageHook : HookContext() {
             val cls = findClass("android.widget.ImageView")
             cls.declaredMethods.filter { it.name == "setImageDrawable" }.forEach { method ->
                 method.isAccessible = true
-                hookBefore(method) {
-                    if (replacing) return@hookBefore
-                    val view = instance as? ImageView ?: return@hookBefore
-                    val drawable = args.getOrNull(0) as? Drawable ?: return@hookBefore
-                    if (!isLarge(view, drawable)) return@hookBefore
-                    val pink = loadPink(view.context) ?: return@hookBefore
-                    args[0] = pink.constantState?.newDrawable()?.mutate() ?: pink
+                hookAfter(method) {
+                    if (replacing) return@hookAfter
+                    val view = instance as? ImageView ?: return@hookAfter
+                    val drawable = args.getOrNull(0) as? Drawable ?: return@hookAfter
+                    if (!isLarge(view, drawable)) return@hookAfter
+                    val pink = loadPink(view.context) ?: return@hookAfter
+                    replacing = true
+                    runCatching { view.setImageDrawable(pink.constantState?.newDrawable()?.mutate() ?: pink) }
+                    replacing = false
                     Log.d(TAG, "replaced headset image ${drawable.intrinsicWidth}x${drawable.intrinsicHeight}")
                 }
             }
