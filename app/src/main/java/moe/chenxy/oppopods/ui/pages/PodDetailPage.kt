@@ -143,7 +143,6 @@ fun PodDetailPage(
                     adaptiveModeEnabled = adaptiveModeEnabled,
                     eqPreset = eqPreset,
             availableEqPresets = availableEqPresets,
-                    availableEqPresets = availableEqPresets,
                     onEqPresetChange = onEqPresetChange,
                     ancIntensity = ancIntensity,
                     onAncIntensityChange = onAncIntensityChange,
