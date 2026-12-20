@@ -53,13 +53,27 @@ object HeadsetImageHook : HookContext() {
                     Log.d(TAG, "replaced headset image resource")
                 }
             }
+            cls.declaredMethods.filter { it.name == "setImageBitmap" }.forEach { method ->
+                method.isAccessible = true
+                hookAfter(method) {
+                    if (replacing) return@hookAfter
+                    val view = instance as? ImageView ?: return@hookAfter
+                    val bitmap = args.getOrNull(0) as? android.graphics.Bitmap ?: return@hookAfter
+                    if (bitmap.width < 400 || bitmap.height < 250) return@hookAfter
+                    val pink = loadPink(view.context) ?: return@hookAfter
+                    replacing = true
+                    runCatching { view.setImageDrawable(pink.constantState?.newDrawable()?.mutate() ?: pink) }
+                    replacing = false
+                    Log.d(TAG, "replaced headset bitmap ${bitmap.width}x${bitmap.height}")
+                }
+            }
         }.onFailure { Log.w(TAG, "headset image hook failed", it) }
     }
 
     private fun isLarge(view: ImageView, drawable: Drawable): Boolean {
         val w = maxOf(drawable.intrinsicWidth, view.width)
         val h = maxOf(drawable.intrinsicHeight, view.height)
-        return w >= 500 && h >= 300
+        return w >= 400 && h >= 250
     }
 
     private fun loadPink(context: Context): Drawable? {
