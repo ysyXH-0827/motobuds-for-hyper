@@ -95,6 +95,27 @@ object HeadsetImageHook : HookContext() {
                     Log.i(TAG, "replaced resource drawable ${drawable.intrinsicWidth}x${drawable.intrinsicHeight}")
                 }
             }
+            val decoder = findClass("android.graphics.ImageDecoder")
+            decoder.declaredMethods.filter { it.name == "decodeDrawable" || it.name == "decodeBitmap" }.forEach { method ->
+                method.isAccessible = true
+                hookAfter(method) {
+                    val ctx = currentContext() ?: return@hookAfter
+                    when (val r = result) {
+                        is Drawable -> {
+                            if (r.intrinsicWidth < 400 || r.intrinsicHeight < 250) return@hookAfter
+                            val pink = loadPink(ctx) ?: return@hookAfter
+                            result = pink.constantState?.newDrawable()?.mutate() ?: pink
+                            Log.i(TAG, "replaced ImageDecoder drawable ${r.intrinsicWidth}x${r.intrinsicHeight}")
+                        }
+                        is android.graphics.Bitmap -> {
+                            if (r.width < 400 || r.height < 250) return@hookAfter
+                            val pink = loadPink(ctx) as? BitmapDrawable ?: return@hookAfter
+                            result = pink.bitmap
+                            Log.i(TAG, "replaced ImageDecoder bitmap ${r.width}x${r.height}")
+                        }
+                    }
+                }
+            }
         }.onFailure { Log.w(TAG, "headset image hook failed", it) }
     }
 
