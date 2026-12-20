@@ -19,7 +19,7 @@ class HookEntry : XposedModule() {
 
     @RequiresApi(Build.VERSION_CODES.Q)
     override fun onPackageLoaded(param: PackageLoadedParam) {
-        android.util.Log.d(TAG, "onPackageLoaded pkg=${param.packageName} first=${param.isFirstPackage}")
+        log(android.util.Log.INFO, TAG, "onPackageLoaded pkg=${param.packageName} first=${param.isFirstPackage}")
         if (!param.isFirstPackage && param.packageName != "com.android.settings") return
         loadHooksForPackage(param.packageName, param.defaultClassLoader)
     }
