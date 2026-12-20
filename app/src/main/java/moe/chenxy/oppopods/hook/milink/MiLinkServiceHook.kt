@@ -327,11 +327,12 @@ object MiLinkServiceHook : HookContext() {
             Log.w(TAG, "sendOppoAnc skipped: context is null mode=$mode")
             return
         }
-        Intent(OppoPodsAction.ACTION_ANC_SELECT).apply {
-            putExtra("status", mode)
-            setPackage("com.android.bluetooth")
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            ctx.sendBroadcast(this)
+        listOf("com.android.bluetooth", "com.xiaomi.bluetooth").forEach { pkg ->
+            ctx.sendBroadcast(Intent(OppoPodsAction.ACTION_ANC_SELECT).apply {
+                putExtra("status", mode)
+                setPackage(pkg)
+                addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+            })
         }
     }
 
