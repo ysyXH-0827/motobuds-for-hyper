@@ -86,6 +86,23 @@ object HeadsetImageHook : HookContext() {
                             }
                         }
                         walk(root, 0)
+                        runCatching {
+                            val pink = loadPink(activity) ?: return@runCatching
+                            val overlay = ImageView(activity).apply {
+                                setImageDrawable(pink.constantState?.newDrawable()?.mutate() ?: pink)
+                                scaleType = ImageView.ScaleType.FIT_CENTER
+                                tag = "motobuds-pink-overlay"
+                            }
+                            val decor = root as android.view.ViewGroup
+                            if (decor.findViewWithTag<android.view.View>("motobuds-pink-overlay") == null) {
+                                val w = (root.width * 0.55).toInt()
+                                val lp = android.widget.FrameLayout.LayoutParams(w, w)
+                                lp.gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+                                lp.topMargin = (root.height * 0.16).toInt()
+                                decor.addView(overlay, lp)
+                                Log.i(TAG, "overlay added ${w}x$w top=${lp.topMargin}")
+                            }
+                        }.onFailure { Log.w(TAG, "overlay failed", it) }
                     }, 800)
                 }
             }
