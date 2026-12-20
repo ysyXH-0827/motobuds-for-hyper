@@ -21,6 +21,7 @@
     <string name="eq_preset_title">EQプリセット</string>
     <string name="eq_preset_summary">EQプリセットを選択</string>
     <string name="eq_preset_authentic">オーソン</string>
+    <string name="eq_preset_balanced">バランス</string>
     <string name="eq_preset_detail">ブライトトレブル</string>
     <string name="eq_preset_vocal">ベースブースト</string>
     <string name="eq_preset_bass">ボーカルブースト</string>
