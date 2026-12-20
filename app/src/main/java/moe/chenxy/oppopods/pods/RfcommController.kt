@@ -103,6 +103,7 @@ object RfcommController {
     @Volatile private var currentTransparencyVocalEnhancement: Boolean = false
     @Volatile private var currentSpatialAudioMode: Int = SpatialAudioMode.OFF
     @Volatile private var currentEqPreset: Int = -1
+    @Volatile private var availableEqPresets: List<Int> = EqPreset.DEFAULT
     @Volatile private var currentModelId: String? = null
     @Volatile private var currentHiResMode: Boolean = false
     @Volatile private var currentDualDeviceConnection: Boolean = false
@@ -231,6 +232,12 @@ object RfcommController {
         }
     }
 
+    private fun changeUIAvailableEqPresets(presets: List<Int>) {
+        sendAppStatusBroadcast(OppoPodsAction.ACTION_PODS_EQ_PRESETS_AVAILABLE) {
+            this.putExtra("presets", presets.toIntArray())
+        }
+    }
+
     private fun changeUISmartAncLevel(ordinal: Int) {
         sendAppStatusBroadcast(OppoPodsAction.ACTION_PODS_SMART_ANC_LEVEL_CHANGED) {
             this.putExtra("ordinal", ordinal)
@@ -260,6 +267,7 @@ object RfcommController {
                 changeUITransparencyVocalEnhancementStatus(currentTransparencyVocalEnhancement)
                 changeUISpatialAudioStatus(currentSpatialAudioMode)
                 changeUIEqPreset(currentEqPreset)
+                changeUIAvailableEqPresets(availableEqPresets)
                 changeUIDualDeviceConnectionStatus(currentDualDeviceConnection)
                 if (_device != null && isConnected) {
                     sendAppStatusBroadcast(OppoPodsAction.ACTION_PODS_CONNECTED) {
@@ -985,6 +993,16 @@ object RfcommController {
                     Log.d(TAG, "Dual connection received: $enabled")
                     currentDualDeviceConnection = enabled
                     changeUIDualDeviceConnectionStatus(enabled)
+                }
+            }
+            // Available EQ sets (0x301): [count, id...]
+            Cmd.GET_AVAILABLE_EQ_SETS -> {
+                val presets = EqPreset.parseAvailable(payload)
+                if (presets.isNotEmpty()) {
+                    Log.d(TAG, "Available EQ presets: $presets")
+                    RfcommLog.i(mContext, TAG, "Available EQ presets: $presets")
+                    availableEqPresets = presets
+                    changeUIAvailableEqPresets(presets)
                 }
             }
             // EQ preset query response (0x302) or notification (0x308)
