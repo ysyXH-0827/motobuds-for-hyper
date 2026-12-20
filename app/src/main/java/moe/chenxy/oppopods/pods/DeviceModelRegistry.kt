@@ -85,6 +85,13 @@ object DeviceModelRegistry {
             marketName = "Moto Buds 2",
             features = setOf(101, 104, 116, 117, 121, 109, 110, 112, 113, 114, 120, 115, 122, 123),
         ),
+        // China-market moto buds 2 (XT2623-1) is the same hardware as XT2643-1 "uke".
+        ModelInfo(
+            modelId = "XT2623-1",
+            internalName = "uke",
+            marketName = "Moto Buds 2",
+            features = setOf(101, 104, 116, 117, 121, 109, 110, 112, 113, 114, 120, 115, 122, 123),
+        ),
         ModelInfo(
             modelId = "XT2443-1",
             internalName = "guitar",
@@ -132,7 +139,9 @@ object DeviceModelRegistry {
                 MODELS.first { it.internalName == "flute" }
             name.contains("bass") -> MODELS.first { it.internalName == "guitar25" }
             name.contains("oboe") || name.contains("xt2545") -> MODELS.first { it.internalName == "oboe" }
-            name.contains("uke") || name.contains("xt2643") -> MODELS.first { it.internalName == "uke" }
+            // "motobuds2" must win over the generic "motobuds" guitar match below.
+            name.contains("uke") || name.contains("xt2643") || name.contains("xt2623") ||
+                name.contains("motobuds2") -> MODELS.first { it.internalName == "uke" }
             name.contains("xt2641") -> MODELS.first { it.internalName == "bass" }
             name.contains("guitar") || name.contains("xt2443") || name.contains("motobuds") ->
                 MODELS.first { it.internalName == "guitar" }
