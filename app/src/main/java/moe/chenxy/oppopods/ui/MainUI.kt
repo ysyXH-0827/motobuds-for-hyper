@@ -185,6 +185,7 @@ fun MainUI(
     val islandShowTimings = remember { mutableStateOf(appConfig.islandShowTimings) }
     val spatialAudioMode = remember { mutableStateOf(prefs.getInt("spatial_audio_mode", ConfigManager.SPATIAL_AUDIO_OFF)) }
     val eqPreset = remember { mutableStateOf(-1) }
+    val availableEqPresets = remember { mutableStateOf(moe.chenxy.oppopods.pods.EqPreset.DEFAULT) }
     val earphonePrefs = remember { mutableStateOf(PodImagePrefs.load(prefs)) }
     val adaptiveCapabilityOverride = remember { mutableStateOf(appConfig.adaptiveCapabilityOverride) }
     val spatialAudioCapabilityOverride = remember { mutableStateOf(appConfig.spatialAudioCapabilityOverride) }
@@ -307,6 +308,11 @@ fun MainUI(
                         eqPreset.value = p1.getIntExtra("preset", -1)
                     }
 
+                    OppoPodsAction.ACTION_PODS_EQ_PRESETS_AVAILABLE -> {
+                        val presets = p1.getIntArrayExtra("presets")?.toList().orEmpty()
+                        if (presets.isNotEmpty()) availableEqPresets.value = presets
+                    }
+
                     OppoPodsAction.ACTION_PODS_DUAL_DEVICE_CONNECTION_CHANGED -> {
                         dualDeviceConnection.value = p1.getBooleanExtra("enabled", false)
                     }
@@ -412,6 +418,7 @@ fun MainUI(
             addAction(OppoPodsAction.ACTION_PODS_TRANSPARENCY_VOCAL_ENHANCEMENT_CHANGED)
             addAction(OppoPodsAction.ACTION_PODS_SPATIAL_AUDIO_CHANGED)
             addAction(OppoPodsAction.ACTION_PODS_EQ_PRESET_CHANGED)
+            addAction(OppoPodsAction.ACTION_PODS_EQ_PRESETS_AVAILABLE)
             addAction(OppoPodsAction.ACTION_PODS_DUAL_DEVICE_CONNECTION_CHANGED)
             addAction(OppoPodsAction.ACTION_PODS_DEVICE_INFO_CHANGED)
             addAction(OppoPodsAction.ACTION_PODS_STATE_SYNCED)
@@ -714,6 +721,7 @@ fun MainUI(
                 spatialAudioMode = spatialAudioMode.value,
                 onSpatialAudioModeChange = { setSpatialAudioMode(it) },
                 eqPreset = eqPreset.value,
+                availableEqPresets = availableEqPresets.value,
                 onEqPresetChange = { setEqPreset(it) },
                 displayDualDeviceConnection = displayDualDeviceConnection,
                 onDualDeviceConnectionChange = { setDualDeviceConnection(it) },
