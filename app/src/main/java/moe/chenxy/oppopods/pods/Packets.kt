@@ -187,14 +187,31 @@ object SpatialAudioMode {
 
 /** EQ preset IDs for MotoBuds. */
 object EqPreset {
-    // moto buds 2 (uke): preset 0 is rejected by firmware; the flat/balanced
-    // preset is 4 (verified on XT2623-1, official app shows 均衡).
-    const val AUTHENTIC = 4
+    const val AUTHENTIC = 0
     const val DETAIL = 1
     const val VOCAL = 2
     const val BASS = 3
+    // moto buds 2 (uke) flat preset; official app shows 均衡. Its firmware
+    // lists preset 0 in GET_AVAILABLE_EQ_SETS but rejects setting it.
+    const val BALANCED = 4
     const val CUSTOM = 0x3F
-    val ALL: List<Int> = listOf(AUTHENTIC, DETAIL, VOCAL, BASS, CUSTOM)
+    /** Every preset id we know how to name. */
+    val ALL: List<Int> = listOf(AUTHENTIC, DETAIL, VOCAL, BASS, BALANCED, CUSTOM)
+    /** Fallback shown before the earbuds answer GET_AVAILABLE_EQ_SETS. */
+    val DEFAULT: List<Int> = listOf(BALANCED, DETAIL, VOCAL, BASS, CUSTOM)
+
+    /**
+     * Parses a GET_AVAILABLE_EQ_SETS (0x301) payload: [count, id...].
+     * Unknown ids are dropped. When both 0 and 4 are listed (uke), 0 is
+     * dropped because that firmware rejects setting it.
+     */
+    fun parseAvailable(payload: ByteArray?): List<Int> {
+        if (payload == null || payload.size < 2) return emptyList()
+        val count = payload[0].toInt() and 0xFF
+        val ids = payload.drop(1).take(count).map { it.toInt() and 0xFF }
+            .filter { it in ALL }.distinct()
+        return if (AUTHENTIC in ids && BALANCED in ids) ids - AUTHENTIC else ids
+    }
 }
 
 /**
