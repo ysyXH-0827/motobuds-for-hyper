@@ -219,14 +219,8 @@ private fun PopupContent(onMore: () -> Unit, onDone: () -> Unit) {
             addAction(OppoPodsAction.ACTION_PODS_GAME_MODE_CHANGED)
         }, Context.RECEIVER_EXPORTED)
 
-        context.sendBroadcast(Intent(OppoPodsAction.ACTION_PODS_UI_INIT).apply {
-            setPackage("com.android.bluetooth")
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-        })
-        context.sendBroadcast(Intent(OppoPodsAction.ACTION_REFRESH_STATUS).apply {
-            setPackage("com.android.bluetooth")
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-        })
+        sendModuleBroadcast(context, OppoPodsAction.ACTION_PODS_UI_INIT)
+        sendModuleBroadcast(context, OppoPodsAction.ACTION_REFRESH_STATUS)
 
         onDispose {
             try { context.unregisterReceiver(broadcastReceiver) } catch (_: Exception) {}
@@ -243,10 +237,7 @@ private fun PopupContent(onMore: () -> Unit, onDone: () -> Unit) {
     LaunchedEffect(Unit) {
         while (true) {
             delay(15_000)
-            context.sendBroadcast(Intent(OppoPodsAction.ACTION_REFRESH_STATUS).apply {
-                setPackage("com.android.bluetooth")
-                addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            })
+            sendModuleBroadcast(context, OppoPodsAction.ACTION_REFRESH_STATUS)
         }
     }
 
@@ -258,21 +249,15 @@ private fun PopupContent(onMore: () -> Unit, onDone: () -> Unit) {
             NoiseControlMode.TRANSPARENCY -> 3
             NoiseControlMode.ADAPTIVE -> 4
         }
-        Intent(OppoPodsAction.ACTION_ANC_SELECT).apply {
+        sendModuleBroadcast(context, OppoPodsAction.ACTION_ANC_SELECT) {
             putExtra("status", status)
-            setPackage("com.android.bluetooth")
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            context.sendBroadcast(this)
         }
     }
 
     fun setGameMode(enabled: Boolean) {
         gameMode.value = enabled
-        Intent(OppoPodsAction.ACTION_GAME_MODE_SET).apply {
+        sendModuleBroadcast(context, OppoPodsAction.ACTION_GAME_MODE_SET) {
             putExtra("enabled", enabled)
-            setPackage("com.android.bluetooth")
-            addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
-            context.sendBroadcast(this)
         }
     }
 
@@ -454,5 +439,21 @@ private fun LandscapePopupBody(
                 modifier = Modifier.fillMaxWidth()
             )
         }
+    }
+}
+
+
+/** Control broadcasts go to both Bluetooth packages; the controller may live in either. */
+private fun sendModuleBroadcast(
+    context: android.content.Context,
+    action: String,
+    fill: android.content.Intent.() -> Unit = {},
+) {
+    listOf("com.android.bluetooth", "com.xiaomi.bluetooth").forEach { pkg ->
+        context.sendBroadcast(android.content.Intent(action).apply {
+            setPackage(pkg)
+            addFlags(android.content.Intent.FLAG_RECEIVER_FOREGROUND)
+            fill()
+        })
     }
 }
