@@ -22,8 +22,8 @@ android {
         applicationId = "com.xiuxiu391.motobuds"
         minSdk = 33
         targetSdk = 36
-        versionCode = 25
-        versionName = "1.5.2"
+        versionCode = 26
+        versionName = "1.5.3"
         buildConfigField("long", "BUILD_TIMESTAMP", System.currentTimeMillis().toString())
     }
 
