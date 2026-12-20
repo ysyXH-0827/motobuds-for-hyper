@@ -29,6 +29,7 @@ object OppoPodsAction {
     const val ACTION_EQ_PRESET_SET = "xiuxiu.action.motobuds.eq_preset_set"
     const val ACTION_PODS_EQ_PRESET_CHANGED = "xiuxiu.action.motobuds.pods_eq_preset_changed"
     const val ACTION_PODS_EQ_PRESETS_AVAILABLE = "xiuxiu.action.motobuds.pods_eq_presets_available"
+    const val ACTION_PODS_FEATURES_REPORTED = "xiuxiu.action.motobuds.pods_features_reported"
     const val ACTION_PODS_SMART_ANC_LEVEL_CHANGED = "xiuxiu.action.motobuds.pods_smart_anc_level_changed"
     const val ACTION_DUAL_DEVICE_CONNECTION_SET = "xiuxiu.action.motobuds.dual_device_connection_set"
     const val ACTION_PODS_DUAL_DEVICE_CONNECTION_CHANGED = "xiuxiu.action.motobuds.pods_dual_device_connection_changed"
