@@ -55,10 +55,15 @@ fun detectDeviceCapabilities(
     val adaptiveAuto = reported(DeviceModelRegistry.FEATURE_ADAPTIVE_HEARING)
         ?: model?.supports(DeviceModelRegistry.FEATURE_ADAPTIVE_HEARING)
         ?: isAdaptiveSupportedByName(deviceName)
-    val spatialAudioAuto = reported(DeviceModelRegistry.FEATURE_SPATIAL_AUDIO)
+    // uke (moto buds 2) spatial audio needs a Motorola host for Dolby
+    // rendering; on other hosts the earbuds reject the set, so never offer it.
+    val spatialExcluded = model?.internalName == "uke"
+    val spatialAudioAuto = if (spatialExcluded) false
+        else reported(DeviceModelRegistry.FEATURE_SPATIAL_AUDIO)
         ?: model?.supports(DeviceModelRegistry.FEATURE_SPATIAL_AUDIO)
         ?: isSpatialAudioSupportedByName(deviceName)
-    val spatialSoundSwitchAuto = reported(DeviceModelRegistry.FEATURE_SPATIAL_AUDIO)
+    val spatialSoundSwitchAuto = if (spatialExcluded) false
+        else reported(DeviceModelRegistry.FEATURE_SPATIAL_AUDIO)
         ?: if (model != null) {
             model.supports(DeviceModelRegistry.FEATURE_SPATIAL_AUDIO)
         } else {
