@@ -23,6 +23,7 @@ object HeadsetImageHook : HookContext() {
     private var replacing = false
 
     override fun onHook() {
+        if (packageName == "com.android.settings") { Log.i(TAG, "settings image hook disabled"); return }
         Log.i(TAG, "image hook loaded in ${packageName}")
         // HyperOS Settings decodes the headset product image from an encrypted
         // raw resource through these two entry points (verified in a decompiled
