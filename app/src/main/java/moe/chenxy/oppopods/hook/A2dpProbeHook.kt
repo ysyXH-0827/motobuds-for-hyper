@@ -36,7 +36,7 @@ object A2dpProbeHook : HookContext() {
                             callMethod(builder, "setChannelMode", callMethod(cur, "getChannelMode"))
                             for (i in 1..4) runCatching { callMethod(builder, "setCodecSpecific$i", callMethod(cur, "getCodecSpecific$i")) }
                             val pref = callMethod(builder, "build")
-                            val svc = instance
+                            val svc = instance ?: return@runCatching
                             val m = svc.javaClass.declaredMethods.firstOrNull { it.name == "setCodecConfigPreference" && it.parameterCount == 2 }
                             m?.isAccessible = true
                             val arr = java.lang.reflect.Array.newInstance(pref!!.javaClass, 1)
