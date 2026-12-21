@@ -15,17 +15,21 @@ object A2dpProbeHook : HookContext() {
                     val status = runCatching { callMethod(instance, "getCodecStatus", device) }.getOrNull()
                         ?: return@hookAfter
                     val cur = runCatching { callMethod(status, "getCodecConfig") }.getOrNull()
-                    val raw = runCatching { callMethod(status, "getCodecsSelectableCapabilities") }.getOrNull()
-                    val configs: List<Any> = when (raw) {
-                        is Array<*> -> raw.filterIsInstance<Any>()
-                        is Iterable<*> -> raw.filterIsInstance<Any>()
-                        else -> emptyList()
+                    fun listOf(name: String): List<Any> {
+                        val raw = runCatching { callMethod(status, name) }.getOrNull()
+                        return when (raw) {
+                            is Array<*> -> raw.filterIsInstance<Any>()
+                            is Iterable<*> -> raw.filterIsInstance<Any>()
+                            else -> emptyList()
+                        }
                     }
+                    val configs = listOf("getCodecsSelectableCapabilities")
+                    val local = listOf("getCodecsLocalCapabilities")
                     fun fmt(c: Any?) = if (c == null) "null" else
                         "type=${callMethod(c, "getCodecType")} rate=${callMethod(c, "getSampleRate")} bits=${callMethod(c, "getBitsPerSample")} ch=${callMethod(c, "getChannelMode")} cs1=${runCatching { callMethod(c, "getCodecSpecific1") }.getOrNull()}"
-                    Log.i(TAG, "device=${device.address} current=[${fmt(cur)}] selectable=${configs.map { fmt(it) }}")
+                    Log.i(TAG, "device=${device.address} current=[${fmt(cur)}] selectable=${configs.map { fmt(it) }} local=${local.map { fmt(it) }}")
                     // 尝试下发 96kHz 偏好
-                    if (cur != null && callMethod(cur, "getCodecType") == 19 && callMethod(cur, "getSampleRate") != 32) {
+                    if (false && cur != null) {
                         runCatching {
                             val builderClass = Class.forName("android.bluetooth.BluetoothCodecConfig\$Builder")
                             val builder = builderClass.getDeclaredConstructor().newInstance()
