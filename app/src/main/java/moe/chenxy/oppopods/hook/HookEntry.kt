@@ -69,6 +69,7 @@ class HookEntry : XposedModule() {
             "com.android.bluetooth" -> {
                 loadHook(HeadsetStateDispatcher, classLoader, packageName)
                 loadHook(BluetoothUpstreamHeadsetHook(), classLoader, packageName)
+                loadHook(A2dpProbeHook, classLoader, packageName)
             }
             "com.android.settings" -> { loadHook(HeadsetImageHook, classLoader, packageName); loadHook(SettingsLhdcHook, classLoader, packageName) }
             "com.milink.service" -> loadHook(MiLinkServiceHook, classLoader, packageName)
