@@ -39,9 +39,8 @@ object A2dpProbeHook : HookContext() {
                             val svc = instance ?: return@runCatching
                             val m = svc.javaClass.declaredMethods.firstOrNull { it.name == "setCodecConfigPreference" && it.parameterCount == 2 }
                             m?.isAccessible = true
-                            val arr = java.lang.reflect.Array.newInstance(pref!!.javaClass, 1)
-                            java.lang.reflect.Array.set(arr, 0, pref)
-                            val ok = runCatching { m?.invoke(svc, device, arr) }.isSuccess
+                            val ok = runCatching { m?.invoke(svc, device, pref) }
+                                .onFailure { Log.w(TAG, "invoke failed", it) }.isSuccess
                             Log.i(TAG, "set 192kHz preference ok=$ok method=${m?.parameterTypes?.map { it.name }}")
                         }.onFailure { Log.w(TAG, "set 192kHz failed", it) }
                     }
