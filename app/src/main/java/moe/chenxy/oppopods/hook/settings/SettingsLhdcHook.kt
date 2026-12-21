@@ -87,7 +87,7 @@ object SettingsLhdcHook : HookContext() {
                 Int::class.javaPrimitiveType,
             ).apply { isAccessible = true }
             hookAfter(method) {
-                if (result != null) return@hookAfter
+                // 不提前返回：优先选最高 LHDC 版本
                 val requested = args.getOrNull(1) as? Int ?: return@hookAfter
                 if (requested !in LHDC_CODEC_TYPES.values) return@hookAfter
                 val fragment = instance ?: return@hookAfter
@@ -105,10 +105,12 @@ object SettingsLhdcHook : HookContext() {
                     is Iterable<*> -> raw.filterIsInstance<Any>()
                     else -> emptyList()
                 }
-                val actual = configs.firstNotNullOfOrNull { config ->
+                val selectable = configs.mapNotNull { config ->
                     runCatching { callMethod(config, "getCodecType") as? Int }.getOrNull()
-                        ?.takeIf { it in LHDC_CODEC_TYPES.values }
-                } ?: return@hookAfter
+                }
+                Log.i(TAG, "selectable codecs=$selectable device=${device.address}")
+                val actual = listOf(19, 13, 12, 14).firstOrNull { it in selectable }
+                    ?: return@hookAfter
                 if (actual == requested) return@hookAfter
                 // 递归进入本 Hook 时 result 已非空，会直接返回，不会无限循环。
                 result = runCatching {
