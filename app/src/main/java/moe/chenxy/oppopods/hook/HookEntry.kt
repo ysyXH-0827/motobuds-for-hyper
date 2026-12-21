@@ -11,6 +11,7 @@ import io.github.libxposed.api.XposedModuleInterface.HotReloadingParam
 import io.github.libxposed.api.XposedModuleInterface.PackageLoadedParam
 import moe.chenxy.oppopods.config.ConfigManager
 import moe.chenxy.oppopods.hook.milink.MiLinkServiceHook
+import moe.chenxy.oppopods.hook.settings.SettingsLhdcHook
 
 class HookEntry : XposedModule() {
     private val TAG = "MotoBuds-HookEntry"
@@ -69,7 +70,7 @@ class HookEntry : XposedModule() {
                 loadHook(HeadsetStateDispatcher, classLoader, packageName)
                 loadHook(BluetoothUpstreamHeadsetHook(), classLoader, packageName)
             }
-            "com.android.settings" -> loadHook(HeadsetImageHook, classLoader, packageName)
+            "com.android.settings" -> { loadHook(HeadsetImageHook, classLoader, packageName); loadHook(SettingsLhdcHook, classLoader, packageName) }
             "com.milink.service" -> loadHook(MiLinkServiceHook, classLoader, packageName)
             "com.xiaomi.bluetooth" -> {
                 loadHook(MiBluetoothToastHook, classLoader, packageName)
