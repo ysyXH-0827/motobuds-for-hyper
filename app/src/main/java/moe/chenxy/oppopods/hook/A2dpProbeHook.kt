@@ -5,9 +5,10 @@ import android.bluetooth.BluetoothDevice
 object A2dpProbeHook : HookContext() {
     private const val TAG = "MotoBuds-A2dpProbe"
     override fun onHook() {
+        Log.i(TAG, "probe onHook pkg=$packageName")
         runCatching {
             val cls = findClass("com.android.bluetooth.a2dp.A2dpService")
-            cls.declaredMethods.filter { it.name == "codecConfigUpdated" }.forEach { m ->
+            cls.declaredMethods.filter { it.name in setOf("codecConfigUpdated","handleConnectionStateChanged","setActiveDevice") }.forEach { m ->
                 m.isAccessible = true
                 hookAfter(m) {
                     val device = args.filterIsInstance<BluetoothDevice>().firstOrNull() ?: return@hookAfter
