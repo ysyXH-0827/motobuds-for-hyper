@@ -24,14 +24,14 @@ object A2dpProbeHook : HookContext() {
                     fun fmt(c: Any?) = if (c == null) "null" else
                         "type=${callMethod(c, "getCodecType")} rate=${callMethod(c, "getSampleRate")} bits=${callMethod(c, "getBitsPerSample")} ch=${callMethod(c, "getChannelMode")} cs1=${runCatching { callMethod(c, "getCodecSpecific1") }.getOrNull()}"
                     Log.i(TAG, "device=${device.address} current=[${fmt(cur)}] selectable=${configs.map { fmt(it) }}")
-                    // 尝试下发 192kHz 偏好
+                    // 尝试下发 96kHz 偏好
                     if (cur != null && callMethod(cur, "getCodecType") == 19 && callMethod(cur, "getSampleRate") != 32) {
                         runCatching {
                             val builderClass = Class.forName("android.bluetooth.BluetoothCodecConfig\$Builder")
                             val builder = builderClass.getDeclaredConstructor().newInstance()
                             callMethod(builder, "setCodecType", 19)
                             callMethod(builder, "setCodecPriority", 1000000)
-                            callMethod(builder, "setSampleRate", 32)
+                            callMethod(builder, "setSampleRate", 8)
                             callMethod(builder, "setBitsPerSample", callMethod(cur, "getBitsPerSample"))
                             callMethod(builder, "setChannelMode", callMethod(cur, "getChannelMode"))
                             for (i in 1..4) runCatching { callMethod(builder, "setCodecSpecific$i", callMethod(cur, "getCodecSpecific$i")) }
@@ -41,8 +41,8 @@ object A2dpProbeHook : HookContext() {
                             m?.isAccessible = true
                             val ok = runCatching { m?.invoke(svc, device, pref) }
                                 .onFailure { Log.w(TAG, "invoke failed", it) }.isSuccess
-                            Log.i(TAG, "set 192kHz preference ok=$ok method=${m?.parameterTypes?.map { it.name }}")
-                        }.onFailure { Log.w(TAG, "set 192kHz failed", it) }
+                            Log.i(TAG, "set 96kHz preference ok=$ok method=${m?.parameterTypes?.map { it.name }}")
+                        }.onFailure { Log.w(TAG, "set 96kHz failed", it) }
                     }
                 }
             }
