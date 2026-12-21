@@ -108,7 +108,10 @@ object SettingsLhdcHook : HookContext() {
                 val selectable = configs.mapNotNull { config ->
                     runCatching { callMethod(config, "getCodecType") as? Int }.getOrNull()
                 }
-                Log.i(TAG, "selectable codecs=$selectable device=${device.address}")
+                val rates = configs.map { config ->
+                    runCatching { callMethod(config, "getSampleRate") as? Int }.getOrNull()
+                }
+                Log.i(TAG, "selectable codecs=$selectable rates=$rates device=${device.address}")
                 val actual = listOf(19, 13, 12, 14).firstOrNull { it in selectable }
                     ?: return@hookAfter
                 if (actual == requested) return@hookAfter
