@@ -30,7 +30,7 @@ object A2dpProbeHook : HookContext() {
                         "type=${callMethod(c, "getCodecType")} rate=${callMethod(c, "getSampleRate")} bits=${callMethod(c, "getBitsPerSample")} ch=${callMethod(c, "getChannelMode")} cs1=${runCatching { callMethod(c, "getCodecSpecific1") }.getOrNull()}"
                     Log.i(TAG, "device=${device.address} current=[${fmt(cur)}] selectable=${configs.map { fmt(it) }} local=${local.map { fmt(it) }}")
                     // 尝试下发 192kHz 偏好
-                    if (cur != null && callMethod(cur, "getCodecType") == 19 && callMethod(cur, "getSampleRate") != 32 && tried.add(device.address)) {
+                    if (false && cur != null) {
                         runCatching {
                             val builderClass = Class.forName("android.bluetooth.BluetoothCodecConfig\$Builder")
                             val builder = builderClass.getDeclaredConstructor().newInstance()
