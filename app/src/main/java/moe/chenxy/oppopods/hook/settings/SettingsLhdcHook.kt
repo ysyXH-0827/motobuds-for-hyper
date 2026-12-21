@@ -120,24 +120,6 @@ object SettingsLhdcHook : HookContext() {
                     }.getOrNull()
                     Log.i(TAG, "retried LHDC codec $requested -> $actual device=${device.address}")
                 }
-                // 强制 192kHz 采样率（SAMPLE_RATE_192000 = 32）
-                val cfg = result ?: return@hookAfter
-                val curRate = runCatching { callMethod(cfg, "getSampleRate") as? Int }.getOrNull()
-                if (curRate == 32) return@hookAfter
-                result = runCatching {
-                    val builderClass = Class.forName("android.bluetooth.BluetoothCodecConfig\$Builder")
-                    val builder = builderClass.getDeclaredConstructor().newInstance()
-                    callMethod(builder, "setCodecType", callMethod(cfg, "getCodecType"))
-                    callMethod(builder, "setCodecPriority", 1000000)
-                    callMethod(builder, "setSampleRate", 32)
-                    callMethod(builder, "setBitsPerSample", callMethod(cfg, "getBitsPerSample"))
-                    callMethod(builder, "setChannelMode", callMethod(cfg, "getChannelMode"))
-                    for (i in 1..4) {
-                        runCatching { callMethod(builder, "setCodecSpecific$i", callMethod(cfg, "getCodecSpecific$i")) }
-                    }
-                    callMethod(builder, "build")
-                }.getOrNull() ?: cfg
-                Log.i(TAG, "forced sampleRate $curRate -> 32 (192kHz) device=${device.address}")
             }
             Log.d(TAG, "hooked getCodecConfig fallback for moto LHDC")
         }.onFailure { Log.w(TAG, "hook getCodecConfig skipped", it) }
