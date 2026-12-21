@@ -29,7 +29,7 @@ object FocusIslandUtil {
     private const val IOS_CHARGING_GREEN = "#34C759"
     private const val PROGRESS_TRACK_LIGHT = "#1A000000"
     private const val PROGRESS_TRACK_DARK = "#29FFFFFF"
-    private const val RING_ICON_DP = 24f
+    private const val RING_ICON_DP = 96f
     private const val RING_ICON_CONTENT_RATIO = 0.72f
 
     fun showBatteryIsland(
@@ -157,7 +157,7 @@ object FocusIslandUtil {
 
                 // 展开态使用焦点通知组件：bigIslandArea 只负责摘要态，展开后由 chatInfo + actions 呈现
                 if (expandable) {
-                    islandFirstFloat = false
+                    islandFirstFloat = true
                     val profilePic = caseIcon
                         ?.let { createPicture("key_pic_case", it) }
                         ?: picLeft
