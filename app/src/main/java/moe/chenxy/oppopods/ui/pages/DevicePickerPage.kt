@@ -138,9 +138,13 @@ fun DevicePickerPage(
     val adapter = btManager?.adapter
     val bluetoothEnabled = adapter?.isEnabled == true
     val pairedDevices = remember(hasPermission, bluetoothEnabled, bluetoothRefreshToken) {
-        if (!bluetoothEnabled) emptyList() else adapter?.bondedDevices?.toList()?.sortedByDescending {
-            it.name?.contains("oppo", ignoreCase = true) == true
-        } ?: emptyList()
+        if (!bluetoothEnabled) emptyList() else adapter?.bondedDevices?.toList()
+            ?.filter { device ->
+                val name = (device.name ?: device.alias)?.lowercase() ?: ""
+                (name.contains("moto") && name.contains("buds")) ||
+                    name.contains("guitar") || name.contains("xt2443") ||
+                    name.contains("xt2623") || name.contains("xt2643")
+            } ?: emptyList()
     }
 
     Box(Modifier.fillMaxSize()) {
