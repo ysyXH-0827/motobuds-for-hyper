@@ -440,8 +440,10 @@ private fun EarphonesTabShell(
         topBar = {
             if (!isLandscapeDetail) {
                 TopAppBar(
-                    title = mainTitle.ifEmpty { stringResource(R.string.pod_info) },
-                    largeTitle = mainTitle.ifEmpty { stringResource(R.string.pod_info) },
+                    title = if (showEarphoneDetail) mainTitle.ifEmpty { stringResource(R.string.pod_info) }
+                        else stringResource(R.string.pod_info),
+                    largeTitle = if (showEarphoneDetail) mainTitle.ifEmpty { stringResource(R.string.pod_info) }
+                        else stringResource(R.string.pod_info),
                     scrollBehavior = scrollBehavior,
                     navigationIcon = {
                         if (showEarphoneDetail) {
