@@ -32,6 +32,7 @@ object MiBluetoothToastHook : HookContext() {
     // ANC 模式本地缓存，用于循环切换和状态同步（1=关 2=降噪 3=通透 4=自适应）
     // 通过接收 ACTION_PODS_ANC_CHANGED 广播与 RfcommController 保持同步
     private var localAncMode = 1
+    private val notificationSuppressedUntil = mutableMapOf<String, Long>()
 
     private var notificationReceiver: BroadcastReceiver? = null
     private var notificationReceiverContext: Context? = null
@@ -272,6 +273,8 @@ object MiBluetoothToastHook : HookContext() {
                             } else if (p1?.action == "xiuxiu.action.motobuds.updatepodsnotification") {
                                 val batteryParams = p1.getParcelableExtra<BatteryParams>("batteryParams", BatteryParams::class.java) ?: return
                                 val device = p1.getParcelableExtra("device", BluetoothDevice::class.java)
+                                val suppressedUntil = notificationSuppressedUntil[device?.address] ?: 0L
+                                if (android.os.SystemClock.elapsedRealtime() < suppressedUntil) return
                                 // 焦点通知开关：关闭时撤掉已显示的通知
                                 if (!ConfigManager.focusNotification()) {
                                     device?.let { cancelNotification(it, context) }
@@ -280,9 +283,15 @@ object MiBluetoothToastHook : HookContext() {
                                 createPodsNotification(device, context, batteryParams)
                             } else if (p1?.action == android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED) {
                                 val device = p1.getParcelableExtra("android.bluetooth.device.extra.DEVICE", BluetoothDevice::class.java)
-                                if (device != null) cancelNotification(device, context)
+                                if (device != null) {
+                                    notificationSuppressedUntil[device.address] =
+                                        android.os.SystemClock.elapsedRealtime() + 60_000L
+                                    cancelNotification(device, context)
+                                }
                             } else if (p1?.action == "xiuxiu.action.motobuds.cancelpodsnotification") {
                                 val device = p1.getParcelableExtra("device", BluetoothDevice::class.java) as BluetoothDevice
+                                notificationSuppressedUntil[device.address] =
+                                    android.os.SystemClock.elapsedRealtime() + 60_000L
                                 cancelNotification(device, context)
                             } else if (p1?.action == OppoPodsAction.ACTION_PODS_ANC_CHANGED) {
                                 // 同步耳机实际 ANC 状态到本地缓存，确保下次循环切换时状态准确
