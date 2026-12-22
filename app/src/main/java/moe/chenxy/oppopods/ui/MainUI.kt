@@ -232,6 +232,16 @@ fun MainUI(
         }
     }
 
+    LaunchedEffect(connectingDeviceAddress) {
+        if (connectingDeviceAddress != null) {
+            kotlinx.coroutines.delay(15_000)
+            if (connectingDeviceAddress != null && !hookConnected.value) {
+                connectingDeviceAddress = null
+                hookConnectionState = "error"
+            }
+        }
+    }
+
     LaunchedEffect(hookConnectionState) {
         if (hookConnectionState == "error") {
             connectingDeviceAddress = null
