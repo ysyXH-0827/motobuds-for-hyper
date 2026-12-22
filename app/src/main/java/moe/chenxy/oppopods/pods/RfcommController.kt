@@ -67,7 +67,7 @@ import java.util.concurrent.atomic.AtomicInteger
 @SuppressLint("MissingPermission")
 object RfcommController {
     private const val TAG = "MotoBuds-RfcommController"
-    private const val AUTO_RECONNECT_DELAY_MS = 120_000L
+    private const val AUTO_RECONNECT_DELAY_MS = 5_000L
     private const val STATE_SYNC_TIMEOUT_MS = 2_500L
     private const val STATE_SYNC_RETRY_WAIT_MS = 1_500L
     private const val APP_UI_ACTIVE_TIMEOUT_MS = 75_000L
@@ -826,6 +826,7 @@ object RfcommController {
             return
         }
         RfcommLog.w(mContext, TAG, "schedule reconnect reason=$reason immediate=$immediate")
+        mShowedConnectedToast = false
         closeSocketOnly()
         reconnectPending = true
         if (immediate) {
