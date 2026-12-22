@@ -98,6 +98,7 @@ object HeadsetStateDispatcher : HookContext() {
                             Log.w("OppoPods", "ignore connect request for non-MotoBuds device=${device.name}")
                             return
                         }
+                        connectA2dp(context, device)
                         RfcommController.connectPod(context, device, prefs, appRequested = true)
                     }
                     OppoPodsAction.ACTION_DISCONNECT_POD_REQUEST -> {
@@ -118,6 +119,29 @@ object HeadsetStateDispatcher : HookContext() {
         appRequestReceiver = receiver
         appRequestReceiverContext = context.applicationContext ?: context
         appRequestReceiverRegistered = true
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun connectA2dp(context: Context, device: BluetoothDevice) {
+        try {
+            val adapter = context.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter ?: return
+            adapter.getProfileProxy(context, object : android.bluetooth.BluetoothProfile.ServiceListener {
+                override fun onServiceConnected(profile: Int, proxy: android.bluetooth.BluetoothProfile) {
+                    val already = proxy.connectedDevices.any { it.address == device.address }
+                    if (!already) {
+                        val result = runCatching {
+                            proxy.javaClass.getMethod("connect", BluetoothDevice::class.java)
+                                .invoke(proxy, device) as? Boolean
+                        }.getOrNull()
+                        Log.i("OppoPods", "A2DP connect request device=${device.name} result=$result")
+                    }
+                    adapter.closeProfileProxy(profile, proxy)
+                }
+                override fun onServiceDisconnected(profile: Int) {}
+            }, android.bluetooth.BluetoothProfile.A2DP)
+        } catch (e: Exception) {
+            Log.e("OppoPods", "A2DP connect failed", e)
+        }
     }
 
     @SuppressLint("MissingPermission")
