@@ -293,6 +293,20 @@ object MiBluetoothToastHook : HookContext() {
                                 notificationSuppressedUntil[device.address] =
                                     android.os.SystemClock.elapsedRealtime() + 60_000L
                                 cancelNotification(device, context)
+                            } else if (p1?.action == "com.android.bluetooth.headset.notification" &&
+                                p1.getStringExtra("disconnect") == "1") {
+                                val bundle = p1.getBundleExtra("btData")
+                                val addr = bundle?.getString("address")
+                                    ?: p1.identifier?.removePrefix("BTHeadset")
+                                if (addr != null) {
+                                    notificationSuppressedUntil[addr] =
+                                        android.os.SystemClock.elapsedRealtime() + 60_000L
+                                    runCatching {
+                                        val dev = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+                                            ?.getRemoteDevice(addr)
+                                        if (dev != null) cancelNotification(dev, context)
+                                    }
+                                }
                             } else if (p1?.action == OppoPodsAction.ACTION_PODS_ANC_CHANGED) {
                                 // 同步耳机实际 ANC 状态到本地缓存，确保下次循环切换时状态准确
                                 localAncMode = p1.getIntExtra("status", 1)
@@ -329,6 +343,7 @@ object MiBluetoothToastHook : HookContext() {
                     intentFilter.addAction(OppoPodsAction.ACTION_CYCLE_ANC)
                     // 监听耳机实际 ANC 状态变更广播，保持 localAncMode 与 RfcommController 同步
                     intentFilter.addAction(OppoPodsAction.ACTION_PODS_ANC_CHANGED)
+                    intentFilter.addAction("com.android.bluetooth.headset.notification")
             context.registerReceiver(broadcastReceiver, intentFilter, Context.RECEIVER_EXPORTED)
             notificationReceiver = broadcastReceiver
             notificationReceiverContext = context.applicationContext ?: context
