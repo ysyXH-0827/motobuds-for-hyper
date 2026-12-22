@@ -360,6 +360,12 @@ fun MainUI(
 
                     OppoPodsAction.ACTION_PODS_CONNECTED -> {
                         val deviceName = p1.getStringExtra("device_name")
+                        val lowerName = deviceName?.lowercase() ?: ""
+                        if (!((lowerName.contains("moto") && lowerName.contains("buds")) ||
+                                lowerName.contains("guitar") || lowerName.contains("xt2443"))) {
+                            Log.w("OppoPods", "ignore connected broadcast from non-MotoBuds: $deviceName")
+                            return
+                        }
                         val shouldOpenEarphones = connectingDeviceAddress != null || !hasAppliedDefaultTab
                         connectedDeviceAddress = p1.getStringExtra("address") ?: connectedDeviceAddress
                         connectingDeviceAddress = null
@@ -606,6 +612,17 @@ fun MainUI(
     }
 
     fun onConnectedDeviceClick() {
+        val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+        val a2dpConnected = adapter?.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) ==
+            android.bluetooth.BluetoothProfile.STATE_CONNECTED
+        if (!a2dpConnected) {
+            hookConnected.value = false
+            hookConnectionState = "disconnected"
+            connectedDeviceAddress = ""
+            mainTitle.value = ""
+            Toast.makeText(context, R.string.connect_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
         if (connectedDeviceAddress.isBlank() && mainTitle.value.isBlank()) return
         pendingOpenEarphonesAfterPickerLoaded = false
         hookConnected.value = true
