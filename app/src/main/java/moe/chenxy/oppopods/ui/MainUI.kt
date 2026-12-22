@@ -392,7 +392,6 @@ fun MainUI(
                         hookConnectionState = p1.getStringExtra("state") ?: hookConnectionState
                         if (hookConnectionState == "disconnected") {
                             connectedDeviceAddress = ""
-                            mainTitle.value = ""
                             hookConnected.value = false
                         } else if (hookConnected.value) {
                             connectedDeviceAddress = p1.getStringExtra("address") ?: connectedDeviceAddress
@@ -404,7 +403,6 @@ fun MainUI(
                     }
 
                     OppoPodsAction.ACTION_PODS_DISCONNECTED -> {
-                        mainTitle.value = ""
                         connectedDeviceAddress = ""
                         hookConnectionState = "disconnected"
                         hookConnected.value = false
@@ -494,7 +492,6 @@ fun MainUI(
                 hookConnected.value = false
                 hookConnectionState = "disconnected"
                 connectedDeviceAddress = ""
-                mainTitle.value = ""
                 showDevicePicker = true
             }
         }
@@ -557,7 +554,6 @@ fun MainUI(
         connectingDeviceAddress = null
         pendingOpenEarphonesAfterPickerLoaded = false
         connectedDeviceAddress = ""
-        mainTitle.value = ""
         batteryParams.value = BatteryParams()
         wearStatus.value = WearStatus()
         ancMode.value = NoiseControlMode.OFF
@@ -613,7 +609,6 @@ fun MainUI(
             hookConnected.value = false
             hookConnectionState = "disconnected"
             connectedDeviceAddress = ""
-            mainTitle.value = ""
         }
         Intent(OppoPodsAction.ACTION_DISCONNECT_POD_REQUEST).apply {
             putExtra("device", device)
@@ -631,7 +626,6 @@ fun MainUI(
             hookConnected.value = false
             hookConnectionState = "disconnected"
             connectedDeviceAddress = ""
-            mainTitle.value = ""
             Toast.makeText(context, R.string.connect_failed, Toast.LENGTH_SHORT).show()
             return
         }
