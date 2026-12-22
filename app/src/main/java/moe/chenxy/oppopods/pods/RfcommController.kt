@@ -519,7 +519,7 @@ object RfcommController {
             if (aclConnected && shouldShowIsland(ConfigManager.ISLAND_SHOW_TIMING_CONNECTED) && islandRateLimitOk()) {
                 mContext?.let { MiuiStrongToastUtil.showPodsBatteryToastByMiuiBt(it, batteryParams, device) }
             }
-            mShowedConnectedToast = true
+            if (aclConnected) mShowedConnectedToast = true
         }
         mContext?.let { MiuiStrongToastUtil.showPodsNotificationByMiuiBt(it, batteryParams, device) }
         changeUIBatteryStatus(batteryParams)
