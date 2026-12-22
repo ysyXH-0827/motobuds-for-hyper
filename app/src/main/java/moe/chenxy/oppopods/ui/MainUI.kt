@@ -492,9 +492,7 @@ fun MainUI(
 
     LaunchedEffect(selectedTab, hookConnected.value) {
         if (selectedTab == MainTab.Earphones && hookConnected.value) {
-            val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
-            val a2dpConnected = adapter?.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) ==
-                android.bluetooth.BluetoothProfile.STATE_CONNECTED
+            val a2dpConnected = isMotoDeviceConnected(connectedDeviceAddress)
             if (!a2dpConnected) {
                 hookConnected.value = false
                 hookConnectionState = "disconnected"
@@ -625,10 +623,25 @@ fun MainUI(
         }
     }
 
+    fun isMotoDeviceConnected(address: String): Boolean {
+        val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter() ?: return false
+        val candidates = if (address.isNotBlank()) {
+            listOfNotNull(runCatching { adapter.getRemoteDevice(address) }.getOrNull())
+        } else {
+            runCatching { adapter.bondedDevices?.toList() }.getOrNull()?.filter { device ->
+                val name = (device.name ?: device.alias)?.lowercase() ?: ""
+                name.contains("moto") && name.contains("buds")
+            } ?: emptyList()
+        }
+        return candidates.any { device ->
+            runCatching {
+                device.javaClass.getMethod("isConnected").invoke(device) as? Boolean
+            }.getOrNull() == true
+        }
+    }
+
     fun onConnectedDeviceClick() {
-        val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
-        val a2dpConnected = adapter?.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) ==
-            android.bluetooth.BluetoothProfile.STATE_CONNECTED
+        val a2dpConnected = isMotoDeviceConnected(connectedDeviceAddress)
         if (!a2dpConnected) {
             hookConnected.value = false
             hookConnectionState = "disconnected"
