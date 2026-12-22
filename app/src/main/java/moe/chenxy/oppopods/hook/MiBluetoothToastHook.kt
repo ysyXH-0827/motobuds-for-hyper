@@ -296,7 +296,7 @@ object MiBluetoothToastHook : HookContext() {
                             } else if (p1?.action == "com.android.bluetooth.headset.notification" &&
                                 p1.getStringExtra("disconnect") == "1") {
                                 val bundle = p1.getBundleExtra("btData")
-                                val addr = bundle?.getString("address")
+                                val addr = bundle?.getParcelable("Device", BluetoothDevice::class.java)?.address
                                     ?: p1.identifier?.removePrefix("BTHeadset")
                                 if (addr != null) {
                                     notificationSuppressedUntil[addr] =
