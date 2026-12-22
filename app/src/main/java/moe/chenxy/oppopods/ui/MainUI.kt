@@ -486,6 +486,18 @@ fun MainUI(
     }
 
     LaunchedEffect(selectedTab, hookConnected.value) {
+        if (selectedTab == MainTab.Earphones && hookConnected.value) {
+            val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
+            val a2dpConnected = adapter?.getProfileConnectionState(android.bluetooth.BluetoothProfile.A2DP) ==
+                android.bluetooth.BluetoothProfile.STATE_CONNECTED
+            if (!a2dpConnected) {
+                hookConnected.value = false
+                hookConnectionState = "disconnected"
+                connectedDeviceAddress = ""
+                mainTitle.value = ""
+                showDevicePicker = true
+            }
+        }
         sendBluetoothModuleBroadcast(context, OppoPodsAction.ACTION_PODS_UI_INIT)
         if (selectedTab == MainTab.Module || hookConnected.value) {
             sendBluetoothModuleBroadcast(context, OppoPodsAction.ACTION_REFRESH_STATUS)
