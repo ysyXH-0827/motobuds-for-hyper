@@ -16,6 +16,7 @@
     <string name="spatial_audio">空间音频</string>
     <string name="spatial_sound">空间音效</string>
     <string name="dual_device_connection">双设备连接</string>
+    <string name="dual_device_connection_summary">同时连接两台设备</string>
     <string name="spatial_audio_summary">选择空间音频模式</string>
     <string name="spatial_audio_fixed">固定</string>
     <string name="spatial_audio_head_tracking">头部跟踪</string>
