@@ -483,6 +483,13 @@ fun MainUI(
         }
     }
 
+    LaunchedEffect(hookConnected.value) {
+        if (!hookConnected.value) {
+            kotlinx.coroutines.delay(2_000)
+            if (!hookConnected.value) mainTitle.value = ""
+        }
+    }
+
     LaunchedEffect(selectedTab, hookConnected.value) {
         if (selectedTab == MainTab.Earphones && hookConnected.value) {
             val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter()
