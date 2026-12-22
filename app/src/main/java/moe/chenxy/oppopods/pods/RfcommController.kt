@@ -834,7 +834,6 @@ object RfcommController {
             return
         }
         RfcommLog.w(mContext, TAG, "schedule reconnect reason=$reason immediate=$immediate")
-        mShowedConnectedToast = false
         closeSocketOnly()
         reconnectPending = true
         if (immediate) {
