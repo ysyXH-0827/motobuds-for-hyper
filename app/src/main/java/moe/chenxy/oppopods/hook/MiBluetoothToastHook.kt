@@ -281,6 +281,9 @@ object MiBluetoothToastHook : HookContext() {
                                     return
                                 }
                                 createPodsNotification(device, context, batteryParams)
+                            } else if (p1?.action == android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED) {
+                                val device = p1.getParcelableExtra("android.bluetooth.device.extra.DEVICE", BluetoothDevice::class.java)
+                                if (device != null) notificationSuppressedUntil.remove(device.address)
                             } else if (p1?.action == android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED) {
                                 val device = p1.getParcelableExtra("android.bluetooth.device.extra.DEVICE", BluetoothDevice::class.java)
                                 if (device != null) {
@@ -340,6 +343,7 @@ object MiBluetoothToastHook : HookContext() {
                     intentFilter.addAction("xiuxiu.action.motobuds.updatepodsnotification")
                     intentFilter.addAction("xiuxiu.action.motobuds.cancelpodsnotification")
                     intentFilter.addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_DISCONNECTED)
+                    intentFilter.addAction(android.bluetooth.BluetoothDevice.ACTION_ACL_CONNECTED)
                     intentFilter.addAction(OppoPodsAction.ACTION_CYCLE_ANC)
                     // 监听耳机实际 ANC 状态变更广播，保持 localAncMode 与 RfcommController 同步
                     intentFilter.addAction(OppoPodsAction.ACTION_PODS_ANC_CHANGED)
