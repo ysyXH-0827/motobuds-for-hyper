@@ -94,6 +94,7 @@ object RfcommController {
     // Status
     private var mShowedConnectedToast = false
     private var lastIslandShownMs = 0L
+    private var lastAclConnected = false
     @Volatile private var isConnected = false
     private var lastTempBatt = 0
     lateinit var currentBatteryParams: BatteryParams
@@ -483,6 +484,14 @@ object RfcommController {
 
         Log.v(TAG, "batt left ${left.battery} right ${right.battery} case ${case.battery}")
 
+        val aclConnectedNow = runCatching {
+            device.javaClass.getMethod("isConnected").invoke(device) as? Boolean
+        }.getOrNull() == true
+        if (aclConnectedNow && !lastAclConnected) {
+            mShowedConnectedToast = false
+            lastIslandShownMs = 0L
+        }
+        lastAclConnected = aclConnectedNow
         val shouldShowToast = !mShowedConnectedToast
         if (shouldShowToast) {
             // Wait until at least one connected ear has valid battery data
@@ -513,13 +522,10 @@ object RfcommController {
             sendExternalPodsStatusBroadcast(OppoPodsAction.ACTION_PODS_CONNECTED) {
                 putExtra("device_name", device.name ?: cachedDeviceName)
             }
-            val aclConnected = runCatching {
-                device.javaClass.getMethod("isConnected").invoke(device) as? Boolean
-            }.getOrNull() == true
-            if (aclConnected && shouldShowIsland(ConfigManager.ISLAND_SHOW_TIMING_CONNECTED) && islandRateLimitOk()) {
+            if (aclConnectedNow && shouldShowIsland(ConfigManager.ISLAND_SHOW_TIMING_CONNECTED) && islandRateLimitOk()) {
                 mContext?.let { MiuiStrongToastUtil.showPodsBatteryToastByMiuiBt(it, batteryParams, device) }
             }
-            if (aclConnected) mShowedConnectedToast = true
+            if (aclConnectedNow) mShowedConnectedToast = true
         }
         mContext?.let { MiuiStrongToastUtil.showPodsNotificationByMiuiBt(it, batteryParams, device) }
         changeUIBatteryStatus(batteryParams)
