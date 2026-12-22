@@ -93,6 +93,7 @@ object RfcommController {
 
     // Status
     private var mShowedConnectedToast = false
+    private var lastIslandShownMs = 0L
     @Volatile private var isConnected = false
     private var lastTempBatt = 0
     lateinit var currentBatteryParams: BatteryParams
@@ -512,7 +513,7 @@ object RfcommController {
             sendExternalPodsStatusBroadcast(OppoPodsAction.ACTION_PODS_CONNECTED) {
                 putExtra("device_name", device.name ?: cachedDeviceName)
             }
-            if (shouldShowIsland(ConfigManager.ISLAND_SHOW_TIMING_CONNECTED)) {
+            if (shouldShowIsland(ConfigManager.ISLAND_SHOW_TIMING_CONNECTED) && islandRateLimitOk()) {
                 mContext?.let { MiuiStrongToastUtil.showPodsBatteryToastByMiuiBt(it, batteryParams, device) }
             }
             mShowedConnectedToast = true
@@ -674,9 +675,16 @@ object RfcommController {
             islandShowTimingForChange(previous.right, current.right),
             islandShowTimingForChange(previous.case, current.case),
         )
-        if (changedTimings.any { shouldShowIsland(it) }) {
+        if (changedTimings.any { shouldShowIsland(it) } && islandRateLimitOk()) {
             MiuiStrongToastUtil.showPodsBatteryToastByMiuiBt(mContext ?: return, currentBatteryParams)
         }
+    }
+
+    private fun islandRateLimitOk(): Boolean {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (now - lastIslandShownMs < 90_000L) return false
+        lastIslandShownMs = now
+        return true
     }
 
     private fun shouldShowIsland(timing: Int): Boolean {
