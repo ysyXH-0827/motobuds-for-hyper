@@ -15,6 +15,7 @@
     <string name="spatial_audio">Spatial Audio</string>
     <string name="spatial_sound">Spatial Sound</string>
     <string name="dual_device_connection">Dual-device connection</string>
+    <string name="dual_device_connection_summary">Connect to two devices at once</string>
     <string name="spatial_audio_summary">Choose the spatial audio mode</string>
     <string name="spatial_audio_fixed">Fixed</string>
     <string name="spatial_audio_head_tracking">Head Tracking</string>
