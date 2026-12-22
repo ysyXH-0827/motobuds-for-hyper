@@ -196,9 +196,9 @@ fun DevicePickerPage(
             }
             if (bluetoothEnabled) {
                 items(pairedDevices, key = { it.address }) { device ->
-                    val a2dpConnected = adapter?.getProfileConnectionState(
-                        android.bluetooth.BluetoothProfile.A2DP
-                    ) == android.bluetooth.BluetoothProfile.STATE_CONNECTED
+                    val a2dpConnected = runCatching {
+                        device.javaClass.getMethod("isConnected").invoke(device) as? Boolean
+                    }.getOrNull() == true
                     val connected = a2dpConnected && (device.address == connectedDeviceAddress || (
                         connectedDeviceAddress.isBlank() &&
                             connectedDeviceName.isNotBlank() &&
