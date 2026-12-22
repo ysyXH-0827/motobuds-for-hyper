@@ -94,6 +94,10 @@ object HeadsetStateDispatcher : HookContext() {
                     OppoPodsAction.ACTION_CONNECT_POD_REQUEST -> {
                         val device = intent.getParcelableExtra("device", BluetoothDevice::class.java) ?: return
                         Log.d("OppoPods", "connect request from app device=${device.name}/${device.address}")
+                        if (!isOppoPod(device)) {
+                            Log.w("OppoPods", "ignore connect request for non-MotoBuds device=${device.name}")
+                            return
+                        }
                         RfcommController.connectPod(context, device, prefs, appRequested = true)
                     }
                     OppoPodsAction.ACTION_DISCONNECT_POD_REQUEST -> {
