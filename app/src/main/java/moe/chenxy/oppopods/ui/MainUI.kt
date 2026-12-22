@@ -623,23 +623,6 @@ fun MainUI(
         }
     }
 
-    fun isMotoDeviceConnected(address: String): Boolean {
-        val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter() ?: return false
-        val candidates = if (address.isNotBlank()) {
-            listOfNotNull(runCatching { adapter.getRemoteDevice(address) }.getOrNull())
-        } else {
-            runCatching { adapter.bondedDevices?.toList() }.getOrNull()?.filter { device ->
-                val name = (device.name ?: device.alias)?.lowercase() ?: ""
-                name.contains("moto") && name.contains("buds")
-            } ?: emptyList()
-        }
-        return candidates.any { device ->
-            runCatching {
-                device.javaClass.getMethod("isConnected").invoke(device) as? Boolean
-            }.getOrNull() == true
-        }
-    }
-
     fun onConnectedDeviceClick() {
         val a2dpConnected = isMotoDeviceConnected(connectedDeviceAddress)
         if (!a2dpConnected) {
@@ -1167,5 +1150,22 @@ private fun broadcastConfigChanged(context: Context, packageName: String) {
         setPackage(packageName)
         addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
         context.sendBroadcast(this)
+    }
+}
+
+fun isMotoDeviceConnected(address: String): Boolean {
+    val adapter = android.bluetooth.BluetoothAdapter.getDefaultAdapter() ?: return false
+    val candidates = if (address.isNotBlank()) {
+        listOfNotNull(runCatching { adapter.getRemoteDevice(address) }.getOrNull())
+    } else {
+        runCatching { adapter.bondedDevices?.toList() }.getOrNull()?.filter { device ->
+            val name = (device.name ?: device.alias)?.lowercase() ?: ""
+            name.contains("moto") && name.contains("buds")
+        } ?: emptyList()
+    }
+    return candidates.any { device ->
+        runCatching {
+            device.javaClass.getMethod("isConnected").invoke(device) as? Boolean
+        }.getOrNull() == true
     }
 }
