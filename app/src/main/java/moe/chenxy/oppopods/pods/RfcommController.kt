@@ -682,7 +682,7 @@ object RfcommController {
 
     private fun islandRateLimitOk(): Boolean {
         val now = android.os.SystemClock.elapsedRealtime()
-        if (now - lastIslandShownMs < 90_000L) return false
+        if (now - lastIslandShownMs < 600_000L) return false
         lastIslandShownMs = now
         return true
     }
