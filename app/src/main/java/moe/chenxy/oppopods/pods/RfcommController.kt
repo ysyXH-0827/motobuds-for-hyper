@@ -513,7 +513,10 @@ object RfcommController {
             sendExternalPodsStatusBroadcast(OppoPodsAction.ACTION_PODS_CONNECTED) {
                 putExtra("device_name", device.name ?: cachedDeviceName)
             }
-            if (shouldShowIsland(ConfigManager.ISLAND_SHOW_TIMING_CONNECTED) && islandRateLimitOk()) {
+            val aclConnected = runCatching {
+                device.javaClass.getMethod("isConnected").invoke(device) as? Boolean
+            }.getOrNull() == true
+            if (aclConnected && shouldShowIsland(ConfigManager.ISLAND_SHOW_TIMING_CONNECTED) && islandRateLimitOk()) {
                 mContext?.let { MiuiStrongToastUtil.showPodsBatteryToastByMiuiBt(it, batteryParams, device) }
             }
             mShowedConnectedToast = true
