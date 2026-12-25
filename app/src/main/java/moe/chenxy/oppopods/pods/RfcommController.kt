@@ -608,6 +608,8 @@ object RfcommController {
                 this.addAction(OppoPodsAction.ACTION_PODS_UI_CLOSED)
                 this.addAction(OppoPodsAction.ACTION_REFRESH_STATUS)
                 this.addAction(OppoPodsAction.ACTION_GAME_MODE_SET)
+                this.addAction(OppoPodsAction.ACTION_VOLUME_BOOST_SET)
+                this.addAction(OppoPodsAction.ACTION_HI_RES_MODE_SET)
                 this.addAction(OppoPodsAction.ACTION_AUTO_GAME_MODE_CHANGED)
                 this.addAction(OppoPodsAction.ACTION_GAME_MODE_IMPLEMENTATION_CHANGED)
                 this.addAction(OppoPodsAction.ACTION_TRANSPARENCY_VOCAL_ENHANCEMENT_SET)
@@ -1221,10 +1223,10 @@ object RfcommController {
     }
 
     fun setVolumeBoost(enabled: Boolean) {
-        Log.d(TAG, "setVolumeBoost: $enabled")
+        val packet = if (enabled) Enums.VOLUME_BOOST_ON else Enums.VOLUME_BOOST_OFF
+        Log.i(TAG, "setVolumeBoost: $enabled, packet=${packet.toHexString(HexFormat.UpperCase)}")
         currentVolumeBoost = enabled
         changeUIVolumeBoostStatus(enabled)
-        val packet = if (enabled) Enums.VOLUME_BOOST_ON else Enums.VOLUME_BOOST_OFF
         scope.launch {
             sendPacketSafe(packet, "volume boost control")
             delay(350)
@@ -1233,7 +1235,6 @@ object RfcommController {
     }
 
     fun setHiResMode(enabled: Boolean) {
-        Log.d(TAG, "setHiResMode: $enabled")
         currentHiResMode = enabled
         changeUIHiResModeStatus(enabled)
         saveState()
@@ -1242,6 +1243,7 @@ object RfcommController {
             opcode = Cmd.SET_HI_RES_MODE,
             payload = payload
         )
+        Log.i(TAG, "setHiResMode: $enabled, packet=${packet.toHexString(HexFormat.UpperCase)}")
         scope.launch {
             if (enabled && currentGameMode) {
                 // Hi-Res (LDAC) and game mode are mutually exclusive on Moto Buds.
