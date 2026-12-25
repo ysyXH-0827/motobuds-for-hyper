@@ -75,6 +75,8 @@ object RfcommController {
     private const val CONNECT_RETRY_BASE_DELAY_MS = 2_000L
     private const val CONNECT_RETRY_MAX_DELAY_MS = 30_000L
     private const val BATTERY_UNKNOWN = 0xFF
+    private const val HI_RES_DESIRED_WINDOW_MS = 20_000L
+    private const val HI_RES_MAX_RETRIES = 2
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -110,6 +112,17 @@ object RfcommController {
     @Volatile private var reportedFeatures: Set<Int> = emptySet()
     @Volatile private var currentModelId: String? = null
     @Volatile private var currentHiResMode: Boolean = false
+    // Hi-Res desired-state retry (log 2026-12-25): toggling Hi-Res restarts the
+    // buds, and a set sent during that restart is silently dropped — the next
+    // status sync reports the old state and the UI switch rebounds. Record the
+    // desired state on set; a disagreeing response within the window re-sends
+    // the set packet (max 2 retries), then earbud truth wins. A new explicit
+    // toggle replaces the desired state; after the window it expires so later
+    // official-app changes are not fought.
+    @Volatile private var desiredHiResMode: Boolean? = null
+    @Volatile private var desiredHiResSetAtMs: Long = 0L
+    @Volatile private var hiResRetryCount: Int = 0
+    @Volatile private var hiResRetryScheduled: Boolean = false
     @Volatile private var currentDualDeviceConnection: Boolean = false
     @Volatile private var currentInEarLeft: Boolean = false
     @Volatile private var currentInEarRight: Boolean = false
@@ -1003,15 +1016,14 @@ object RfcommController {
                     changeUIVolumeBoostStatus(enabled)
                 }
             }
-            // Hi-res mode notification (0x311) or query response (0x30D)
+            // Hi-res mode notification (0x311) or query response (0x30C)
             Cmd.HI_RES_MODE_STATE_CHANGED, Cmd.GET_HI_RES_MODE -> {
                 if (payload != null && payload.isNotEmpty()) {
-                    // Read response 0x30C is [support, state]; notifications 0x311 are one byte.
+                    // Notification 0x311 is [01, state]; query response 0x30C is one byte.
                     val raw = if (payload.size >= 2) payload[1].toInt() and 0xFF else payload[0].toInt() and 0xFF
                     val enabled = raw == 0x01
                     Log.d(TAG, "Hi-res mode received: $enabled")
-                    currentHiResMode = enabled
-                    changeUIHiResModeStatus(enabled)
+                    onHiResStateReceived(enabled)
                 }
             }
             // Dual connection notification (0x40F) or query response (0x406)
@@ -1210,6 +1222,7 @@ object RfcommController {
             if (enabled && currentHiResMode) {
                 // Hi-Res (LDAC) and game mode are mutually exclusive on Moto Buds.
                 Log.d(TAG, "Game mode enabled: turning Hi-Res off first")
+                desiredHiResMode = null
                 currentHiResMode = false
                 changeUIHiResModeStatus(false)
                 sendPacketSafe(
@@ -1235,6 +1248,10 @@ object RfcommController {
     }
 
     fun setHiResMode(enabled: Boolean) {
+        desiredHiResMode = enabled
+        desiredHiResSetAtMs = SystemClock.elapsedRealtime()
+        hiResRetryCount = 0
+        hiResRetryScheduled = false
         currentHiResMode = enabled
         changeUIHiResModeStatus(enabled)
         saveState()
@@ -1254,6 +1271,71 @@ object RfcommController {
                 delay(200)
             }
             sendPacketSafe(packet, "hi-res mode control")
+            delay(350)
+            sendStatusQueryPackets(immediateReconnect = false)
+        }
+    }
+
+    private fun onHiResStateReceived(enabled: Boolean) {
+        val desired = desiredHiResMode
+        if (desired == null) {
+            currentHiResMode = enabled
+            changeUIHiResModeStatus(enabled)
+            return
+        }
+        val setAtMs = desiredHiResSetAtMs
+        val ageMs = SystemClock.elapsedRealtime() - setAtMs
+        if (ageMs > HI_RES_DESIRED_WINDOW_MS) {
+            // Long after the set: earbud/official-app truth, do not fight it.
+            Log.i(TAG, "Hi-Res desired=$desired expired age=${ageMs}ms received=$enabled")
+            desiredHiResMode = null
+            hiResRetryCount = 0
+            currentHiResMode = enabled
+            changeUIHiResModeStatus(enabled)
+            return
+        }
+        if (enabled == desired) {
+            Log.i(TAG, "Hi-Res desired=$desired confirmed")
+            desiredHiResMode = null
+            hiResRetryCount = 0
+            currentHiResMode = enabled
+            changeUIHiResModeStatus(enabled)
+            return
+        }
+        // Disagreement inside the window: the set was likely dropped while the
+        // buds restarted. Hold the UI at the desired state and re-send.
+        if (hiResRetryCount >= HI_RES_MAX_RETRIES) {
+            if (!hiResRetryScheduled) {
+                Log.i(TAG, "Hi-Res desired=$desired received=$enabled retries exhausted, showing earbud state")
+                desiredHiResMode = null
+                hiResRetryCount = 0
+                currentHiResMode = enabled
+                changeUIHiResModeStatus(enabled)
+            } else {
+                currentHiResMode = desired
+                changeUIHiResModeStatus(desired)
+            }
+            return
+        }
+        currentHiResMode = desired
+        changeUIHiResModeStatus(desired)
+        if (hiResRetryScheduled) return
+        hiResRetryScheduled = true
+        hiResRetryCount += 1
+        val retry = hiResRetryCount
+        Log.i(TAG, "Hi-Res desired=$desired received=$enabled retry $retry")
+        scope.launch {
+            delay(if (retry == 1) 3_000 else 6_000)
+            hiResRetryScheduled = false
+            // A newer explicit toggle replaces the desired state; don't fight it.
+            if (desiredHiResMode != desired || desiredHiResSetAtMs != setAtMs) return@launch
+            if (SystemClock.elapsedRealtime() - setAtMs > HI_RES_DESIRED_WINDOW_MS) return@launch
+            if (desired && currentGameMode) return@launch
+            val packet = MotoBudsPackets.buildPacket(
+                opcode = Cmd.SET_HI_RES_MODE,
+                payload = byteArrayOf(if (desired) 0x01 else 0x00)
+            )
+            sendPacketSafe(packet, "hi-res mode retry $retry")
             delay(350)
             sendStatusQueryPackets(immediateReconnect = false)
         }
