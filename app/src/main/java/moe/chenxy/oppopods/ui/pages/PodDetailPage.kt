@@ -304,6 +304,12 @@ private fun LazyListScope.podControlItems(
                 checked = dualDeviceConnection,
                 onCheckedChange = onDualDeviceConnectionChange
             )
+            SwitchPreference(
+                title = stringResource(R.string.volume_boost),
+                summary = stringResource(R.string.volume_boost_summary),
+                checked = volumeBoost,
+                onCheckedChange = onVolumeBoostChange
+            )
             if (spatialAudioSupported) {
                 val spatialAudioOptions = listOf(
                     stringResource(R.string.off),
