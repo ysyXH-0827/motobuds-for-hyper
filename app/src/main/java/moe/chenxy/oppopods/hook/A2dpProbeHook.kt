@@ -4,6 +4,8 @@ import android.bluetooth.BluetoothDevice
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
+import java.util.Collections
+import java.util.concurrent.ConcurrentHashMap
 
 object A2dpProbeHook : HookContext() {
     private const val TAG = "MotoBuds-A2dpProbe"
@@ -37,11 +39,134 @@ object A2dpProbeHook : HookContext() {
         var pending: Runnable? = null
         var scheduledAtMs = Long.MAX_VALUE
         var gaveUpLogged = false
+        var userOffSkipLogged = false
     }
 
     private var worker: Handler? = null
     private var service: Any? = null
     private val sessions = mutableMapOf<String, Session>()
+
+    // User intent, v1.9.5: han cannot turn LHDC off in Settings, the
+    // switch rebounds on. Our stored preference carries priority
+    // 1,000,000, so when MIUI writes its own preference for LHDC-off the
+    // stack keeps LHDC and the switch flips back. We therefore watch
+    // every setCodecConfigPreference call: external calls (not marked
+    // own) that disable LHDC or pick another codec mean the user turned
+    // LHDC off — stop applying the 96kHz preference and clear our stored
+    // preference once with a disabled (priority -1) LHDC config so the
+    // stack can fall to AAC/SBC. An external LHDC preference with
+    // priority >= 0 means the user turned it back on. userLhdcOff is set
+    // synchronously on the caller thread (hence concurrent) so a pending
+    // check cannot slip an apply in before the worker processes the
+    // event, and session resets (codec-away etc.) must not clear it.
+    private val userLhdcOff: MutableSet<String> =
+        Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
+    private val ownApply = ThreadLocal<Boolean>()
+
+    private fun isMotoBuds2(device: BluetoothDevice): Boolean {
+        val name = runCatching { device.name ?: device.alias }.getOrNull()
+        val n = name?.lowercase()?.replace(" ", "")?.replace("-", "") ?: return false
+        return n.contains("motobuds2") || n.contains("xt2623") || n.contains("xt2643")
+    }
+
+    // Invoke setCodecConfigPreference marked as our own, so the hook
+    // below never mistakes it for user intent. Handles both the single
+    // config and array parameter signatures.
+    private fun invokePreference(svc: Any, device: BluetoothDevice, pref: Any): Boolean {
+        val prefMethod = svc.javaClass.declaredMethods.firstOrNull {
+            it.name == "setCodecConfigPreference" && it.parameterCount == 2 &&
+                it.parameterTypes[0] == BluetoothDevice::class.java
+        } ?: return false
+        prefMethod.isAccessible = true
+        val argument = if (prefMethod.parameterTypes[1].isArray) {
+            java.lang.reflect.Array.newInstance(pref.javaClass, 1).also {
+                java.lang.reflect.Array.set(it, 0, pref)
+            }
+        } else {
+            pref
+        }
+        ownApply.set(true)
+        return try {
+            runCatching { prefMethod.invoke(svc, device, argument) }
+                .onFailure { Log.w(TAG, "invoke failed", it) }.isSuccess
+        } finally {
+            ownApply.set(false)
+        }
+    }
+
+    private fun buildConfig(
+        codecType: Int,
+        priority: Int,
+        sampleRate: Any?,
+        bits: Any?,
+        channel: Any?,
+        codecSpecificSource: Any?,
+    ): Any {
+        val builderClass = Class.forName("android.bluetooth.BluetoothCodecConfig\$Builder")
+        val builder = builderClass.getDeclaredConstructor().newInstance()
+        callMethod(builder, "setCodecType", codecType)
+        callMethod(builder, "setCodecPriority", priority)
+        callMethod(builder, "setSampleRate", sampleRate)
+        callMethod(builder, "setBitsPerSample", bits)
+        callMethod(builder, "setChannelMode", channel)
+        if (codecSpecificSource != null) {
+            for (i in 1..4) runCatching {
+                callMethod(builder, "setCodecSpecific$i", callMethod(codecSpecificSource, "getCodecSpecific$i"))
+            }
+        }
+        return callMethod(builder, "build")!!
+    }
+
+    // Clear our stored 1M-priority LHDC preference once, on the worker
+    // thread, after the user's own preference call has gone through.
+    private fun sendDisabledLhdcPreference(svc: Any, device: BluetoothDevice) {
+        val cur = runCatching {
+            val status = callMethod(svc, "getCodecStatus", device)
+            callMethod(status, "getCodecConfig")
+        }.getOrNull()
+        val curType = (cur?.let { callMethod(it, "getCodecType") } as? Number)?.toInt()
+        val pref = buildConfig(
+            codecType = LHDC_V5,
+            priority = -1,
+            sampleRate = if (curType == LHDC_V5) callMethod(cur, "getSampleRate") else 0,
+            bits = if (curType == LHDC_V5) callMethod(cur, "getBitsPerSample") else 0,
+            channel = if (curType == LHDC_V5) callMethod(cur, "getChannelMode") else 0,
+            codecSpecificSource = if (curType == LHDC_V5) cur else null,
+        )
+        val ok = invokePreference(svc, device, pref)
+        Log.i(TAG, "sent disabled LHDC preference ok=$ok device=${device.address}")
+    }
+
+    private fun onExternalPreference(svc: Any, device: BluetoothDevice, configs: List<Any>) {
+        val address = device.address
+        // Only track intent for our buds: a known session, a device
+        // already marked off, or a moto buds 2 by name.
+        if (address !in sessions && address !in userLhdcOff && !isMotoBuds2(device)) return
+        fun intOf(config: Any, getter: String) =
+            (callMethod(config, getter) as? Number)?.toInt()
+        val lhdc = configs.firstOrNull { intOf(it, "getCodecType") == LHDC_V5 }
+        val lhdcPriority = lhdc?.let { intOf(it, "getCodecPriority") }
+        val userOff = when {
+            lhdc != null -> (lhdcPriority ?: 0) < 0
+            configs.size == 1 -> true // single non-LHDC codec picked
+            else -> return // array without LHDC entry: ambiguous, log only
+        }
+        if (userOff) {
+            val firstTransition = userLhdcOff.add(address)
+            val shown = lhdc ?: configs.first()
+            Log.i(TAG, "user LHDC off detected type=${intOf(shown, "getCodecType")} priority=${intOf(shown, "getCodecPriority")} device=$address")
+            worker?.post {
+                clearSession(address, "user-lhdc-off")
+                if (firstTransition) {
+                    runCatching { sendDisabledLhdcPreference(svc, device) }
+                        .onFailure { Log.w(TAG, "send disabled LHDC preference failed", it) }
+                }
+            }
+        } else if (userLhdcOff.remove(address)) {
+            Log.i(TAG, "user LHDC on detected type=$LHDC_V5 priority=$lhdcPriority device=$address")
+            worker?.post { schedule(address, device, CODEC_UPDATE_DELAY_MS) }
+        }
+    }
 
     private fun clearSession(address: String, reason: String) {
         val session = sessions.remove(address) ?: return
@@ -69,6 +194,14 @@ object A2dpProbeHook : HookContext() {
 
     private fun check(address: String, session: Session) {
         val svc = service ?: return
+        if (address in userLhdcOff) {
+            // User turned LHDC off in Settings; never fight that.
+            if (!session.userOffSkipLogged) {
+                session.userOffSkipLogged = true
+                Log.i(TAG, "96kHz preference skipped: user LHDC off device=$address")
+            }
+            return
+        }
         if (session.attempts >= MAX_ATTEMPTS_PER_SESSION) return
         // True when this check is done and no verify re-check should follow.
         var settled = false
@@ -103,20 +236,16 @@ object A2dpProbeHook : HookContext() {
             // 尝试下发 96kHz 偏好（上限即 96kHz，不强制 192kHz）
             session.attempts++
             val attempt = session.attempts
-            val builderClass = Class.forName("android.bluetooth.BluetoothCodecConfig\$Builder")
-            val builder = builderClass.getDeclaredConstructor().newInstance()
-            callMethod(builder, "setCodecType", LHDC_V5)
-            callMethod(builder, "setCodecPriority", 1000000)
-            callMethod(builder, "setSampleRate", RATE_96K)
-            callMethod(builder, "setBitsPerSample", callMethod(cur, "getBitsPerSample"))
-            callMethod(builder, "setChannelMode", callMethod(cur, "getChannelMode"))
-            for (i in 1..4) runCatching { callMethod(builder, "setCodecSpecific$i", callMethod(cur, "getCodecSpecific$i")) }
-            val pref = callMethod(builder, "build")
-            val prefMethod = svc.javaClass.declaredMethods.firstOrNull { it.name == "setCodecConfigPreference" && it.parameterCount == 2 }
-            prefMethod?.isAccessible = true
-            val ok = runCatching { prefMethod?.invoke(svc, session.device, pref) }
-                .onFailure { Log.w(TAG, "invoke failed", it) }.isSuccess
-            Log.i(TAG, "set 96kHz preference ok=$ok reason=scheduled-check attempt=$attempt/$MAX_ATTEMPTS_PER_SESSION rate=$curRate device=$address method=${prefMethod?.parameterTypes?.map { it.name }}")
+            val pref = buildConfig(
+                codecType = LHDC_V5,
+                priority = 1000000,
+                sampleRate = RATE_96K,
+                bits = callMethod(cur, "getBitsPerSample"),
+                channel = callMethod(cur, "getChannelMode"),
+                codecSpecificSource = cur,
+            )
+            val ok = invokePreference(svc, session.device, pref)
+            Log.i(TAG, "set 96kHz preference ok=$ok reason=scheduled-check attempt=$attempt/$MAX_ATTEMPTS_PER_SESSION rate=$curRate device=$address")
         }.onFailure { Log.w(TAG, "set 96kHz failed", it) }
         if (settled || sessions[address] !== session) return
         session.nextAttemptAtMs = SystemClock.uptimeMillis() + VERIFY_DELAY_MS
@@ -162,6 +291,35 @@ object A2dpProbeHook : HookContext() {
         runCatching {
             val cls = findClass("com.android.bluetooth.a2dp.A2dpService")
             worker = Handler(HandlerThread(TAG).apply { start() }.looper)
+            // Watch every preference write so a user LHDC-off in Settings
+            // is honoured instead of being overridden by our stored
+            // 1M-priority preference (v1.9.5). Our own applies are marked
+            // via ownApply and never treated as user intent.
+            cls.declaredMethods.filter {
+                it.name == "setCodecConfigPreference" && it.parameterCount == 2 &&
+                    it.parameterTypes[0] == BluetoothDevice::class.java
+            }.forEach { m ->
+                m.isAccessible = true
+                hookBefore(m) {
+                    runCatching {
+                        val device = args.filterIsInstance<BluetoothDevice>().firstOrNull()
+                            ?: return@runCatching
+                        val raw = args.getOrNull(1) ?: return@runCatching
+                        val configs = when (raw) {
+                            is Array<*> -> raw.filterIsInstance<Any>()
+                            else -> listOf(raw)
+                        }
+                        val own = ownApply.get() == true
+                        for (config in configs) {
+                            Log.i(TAG, "setCodecConfigPreference device=${device.address} type=${callMethod(config, "getCodecType")} rate=${callMethod(config, "getSampleRate")} priority=${callMethod(config, "getCodecPriority")} own=$own")
+                        }
+                        if (!own) {
+                            val svc = instance ?: return@runCatching
+                            onExternalPreference(svc, device, configs)
+                        }
+                    }.onFailure { Log.w(TAG, "preference watch failed", it) }
+                }
+            }
             cls.declaredMethods.filter { it.name in setOf("codecConfigUpdated","handleConnectionStateChanged","setActiveDevice") }.forEach { m ->
                 m.isAccessible = true
                 hookAfter(m) {
