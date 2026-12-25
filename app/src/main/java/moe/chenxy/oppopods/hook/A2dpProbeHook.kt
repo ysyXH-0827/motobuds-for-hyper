@@ -11,6 +11,8 @@ object A2dpProbeHook : HookContext() {
     private const val TAG = "MotoBuds-A2dpProbe"
     private const val LHDC_V5 = 19
     private const val RATE_96K = 8
+    // LHDC codec types: V5=19, V3=13, V2=12, V1=14.
+    private val LHDC_TYPES = setOf(19, 13, 12, 14)
 
     // 96kHz preference scheduling, adapted from 1812z/OppoPods
     // A2dpSampleRateHook. Renegotiations default to 48kHz and the preference
@@ -54,8 +56,12 @@ object A2dpProbeHook : HookContext() {
     // own) that disable LHDC or pick another codec mean the user turned
     // LHDC off — stop applying the 96kHz preference and clear our stored
     // preference once with a disabled (priority -1) LHDC config so the
-    // stack can fall to AAC/SBC. An external LHDC preference with
-    // priority >= 0 means the user turned it back on. userLhdcOff is set
+    // stack can fall to AAC/SBC. An external LHDC preference (any
+    // version) with priority >= 0 means LHDC is on — v1.9.5 wrongly
+    // treated a system LHDC V3 (type=13) selection at 00:37:58 as
+    // user-off, disabled our preference and stranded the buds on
+    // V3/48kHz; the real Settings-off write is an LHDC type with
+    // priority -1 (00:22:06). userLhdcOff is set
     // synchronously on the caller thread (hence concurrent) so a pending
     // check cannot slip an apply in before the worker processes the
     // event, and session resets (codec-away etc.) must not clear it.
@@ -144,16 +150,19 @@ object A2dpProbeHook : HookContext() {
         if (address !in sessions && address !in userLhdcOff && !isMotoBuds2(device)) return
         fun intOf(config: Any, getter: String) =
             (callMethod(config, getter) as? Number)?.toInt()
-        val lhdc = configs.firstOrNull { intOf(it, "getCodecType") == LHDC_V5 }
-        val lhdcPriority = lhdc?.let { intOf(it, "getCodecPriority") }
-        val userOff = when {
-            lhdc != null -> (lhdcPriority ?: 0) < 0
-            configs.size == 1 -> true // single non-LHDC codec picked
+        val lhdcEntries = configs.filter { intOf(it, "getCodecType") in LHDC_TYPES }
+        val enabledLhdc = lhdcEntries.firstOrNull { (intOf(it, "getCodecPriority") ?: 0) >= 0 }
+        val disabledLhdc = lhdcEntries.firstOrNull { (intOf(it, "getCodecPriority") ?: 0) < 0 }
+        val single = configs.singleOrNull()
+        val userOff = enabledLhdc == null && when {
+            disabledLhdc != null -> true // LHDC explicitly disabled
+            single != null -> (intOf(single, "getCodecPriority") ?: 0) >= 0 &&
+                intOf(single, "getCodecType") !in LHDC_TYPES // AAC/SBC picked
             else -> return // array without LHDC entry: ambiguous, log only
         }
         if (userOff) {
             val firstTransition = userLhdcOff.add(address)
-            val shown = lhdc ?: configs.first()
+            val shown = disabledLhdc ?: configs.first()
             Log.i(TAG, "user LHDC off detected type=${intOf(shown, "getCodecType")} priority=${intOf(shown, "getCodecPriority")} device=$address")
             worker?.post {
                 clearSession(address, "user-lhdc-off")
@@ -162,8 +171,15 @@ object A2dpProbeHook : HookContext() {
                         .onFailure { Log.w(TAG, "send disabled LHDC preference failed", it) }
                 }
             }
-        } else if (userLhdcOff.remove(address)) {
-            Log.i(TAG, "user LHDC on detected type=$LHDC_V5 priority=$lhdcPriority device=$address")
+        } else if (enabledLhdc != null) {
+            // LHDC on, possibly a lower version (V3/V2/V1) picked by the
+            // system: clear any off flag and let check() pull it back to
+            // V5/96kHz.
+            val wasOff = userLhdcOff.remove(address)
+            val type = intOf(enabledLhdc, "getCodecType")
+            if (wasOff || type != LHDC_V5) {
+                Log.i(TAG, "user LHDC on detected type=$type priority=${intOf(enabledLhdc, "getCodecPriority")} device=$address")
+            }
             worker?.post { schedule(address, device, CODEC_UPDATE_DELAY_MS) }
         }
     }
@@ -217,14 +233,14 @@ object A2dpProbeHook : HookContext() {
             session.readinessChecks = 0
             val curType = (callMethod(cur, "getCodecType") as? Number)?.toInt()
             val curRate = (callMethod(cur, "getSampleRate") as? Number)?.toInt()
-            if (curType != LHDC_V5) {
+            if (curType !in LHDC_TYPES) {
                 // Codec away (AAC/SBC after Hi-Res toggle etc.) ends the
                 // session; coming back to LHDC re-applies the preference.
                 clearSession(address, "codec-away type=$curType")
                 settled = true
                 return@runCatching
             }
-            if (curRate == RATE_96K) {
+            if (curType == LHDC_V5 && curRate == RATE_96K) {
                 if (session.attempts > 0) {
                     Log.i(TAG, "96kHz locked attempts=${session.attempts} device=$address")
                 }
@@ -242,10 +258,12 @@ object A2dpProbeHook : HookContext() {
                 sampleRate = RATE_96K,
                 bits = callMethod(cur, "getBitsPerSample"),
                 channel = callMethod(cur, "getChannelMode"),
-                codecSpecificSource = cur,
+                // Codec-specific fields are version-specific; only carry
+                // them over from a V5 config.
+                codecSpecificSource = if (curType == LHDC_V5) cur else null,
             )
             val ok = invokePreference(svc, session.device, pref)
-            Log.i(TAG, "set 96kHz preference ok=$ok reason=scheduled-check attempt=$attempt/$MAX_ATTEMPTS_PER_SESSION rate=$curRate device=$address")
+            Log.i(TAG, "set 96kHz preference ok=$ok reason=scheduled-check attempt=$attempt/$MAX_ATTEMPTS_PER_SESSION type=$curType rate=$curRate device=$address")
         }.onFailure { Log.w(TAG, "set 96kHz failed", it) }
         if (settled || sessions[address] !== session) return
         session.nextAttemptAtMs = SystemClock.uptimeMillis() + VERIFY_DELAY_MS
@@ -269,10 +287,10 @@ object A2dpProbeHook : HookContext() {
                         session.attempts = 0
                         session.gaveUpLogged = false
                     }
-                    curType != LHDC_V5 -> clearSession(address, "codec-away type=$curType")
+                    curType !in LHDC_TYPES -> clearSession(address, "codec-away type=$curType")
                     !session.gaveUpLogged -> {
                         session.gaveUpLogged = true
-                        Log.i(TAG, "96kHz gave-up attempts=${session.attempts} rate=$curRate device=$address")
+                        Log.i(TAG, "96kHz gave-up attempts=${session.attempts} type=$curType rate=$curRate device=$address")
                     }
                 }
             }
