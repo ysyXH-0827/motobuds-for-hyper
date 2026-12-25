@@ -77,6 +77,8 @@ object RfcommController {
     private const val BATTERY_UNKNOWN = 0xFF
     private const val HI_RES_DESIRED_WINDOW_MS = 20_000L
     private const val HI_RES_MAX_RETRIES = 2
+    private const val VOLUME_BOOST_DESIRED_WINDOW_MS = 20_000L
+    private const val VOLUME_BOOST_MAX_RETRIES = 2
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -123,6 +125,15 @@ object RfcommController {
     @Volatile private var desiredHiResSetAtMs: Long = 0L
     @Volatile private var hiResRetryCount: Int = 0
     @Volatile private var hiResRetryScheduled: Boolean = false
+    // Volume boost desired-state retry (log 2026-12-26): the first
+    // setVolumeBoost:true after the row shipped was silently dropped —
+    // status sync kept reporting false and the switch rebounded off; a
+    // second tap took. Same lost-first-command pattern as Hi-Res above,
+    // same remedy.
+    @Volatile private var desiredVolumeBoost: Boolean? = null
+    @Volatile private var desiredVolumeBoostSetAtMs: Long = 0L
+    @Volatile private var volumeBoostRetryCount: Int = 0
+    @Volatile private var volumeBoostRetryScheduled: Boolean = false
     @Volatile private var currentDualDeviceConnection: Boolean = false
     @Volatile private var currentInEarLeft: Boolean = false
     @Volatile private var currentInEarRight: Boolean = false
@@ -1012,8 +1023,7 @@ object RfcommController {
                     val raw = payload[0].toInt() and 0xFF
                     val enabled = raw == 0x01 || raw == 0x1D
                     Log.d(TAG, "Volume boost received: $enabled")
-                    currentVolumeBoost = enabled
-                    changeUIVolumeBoostStatus(enabled)
+                    onVolumeBoostStateReceived(enabled)
                 }
             }
             // Hi-res mode notification (0x311) or query response (0x30C)
@@ -1236,12 +1246,77 @@ object RfcommController {
     }
 
     fun setVolumeBoost(enabled: Boolean) {
+        desiredVolumeBoost = enabled
+        desiredVolumeBoostSetAtMs = SystemClock.elapsedRealtime()
+        volumeBoostRetryCount = 0
+        volumeBoostRetryScheduled = false
         val packet = if (enabled) Enums.VOLUME_BOOST_ON else Enums.VOLUME_BOOST_OFF
         Log.i(TAG, "setVolumeBoost: $enabled, packet=${packet.toHexString(HexFormat.UpperCase)}")
         currentVolumeBoost = enabled
         changeUIVolumeBoostStatus(enabled)
         scope.launch {
             sendPacketSafe(packet, "volume boost control")
+            delay(350)
+            sendStatusQueryPackets(immediateReconnect = false)
+        }
+    }
+
+    private fun onVolumeBoostStateReceived(enabled: Boolean) {
+        val desired = desiredVolumeBoost
+        if (desired == null) {
+            currentVolumeBoost = enabled
+            changeUIVolumeBoostStatus(enabled)
+            return
+        }
+        val setAtMs = desiredVolumeBoostSetAtMs
+        val ageMs = SystemClock.elapsedRealtime() - setAtMs
+        if (ageMs > VOLUME_BOOST_DESIRED_WINDOW_MS) {
+            // Long after the set: earbud/official-app truth, do not fight it.
+            Log.i(TAG, "Volume boost desired=$desired expired age=${ageMs}ms received=$enabled")
+            desiredVolumeBoost = null
+            volumeBoostRetryCount = 0
+            currentVolumeBoost = enabled
+            changeUIVolumeBoostStatus(enabled)
+            return
+        }
+        if (enabled == desired) {
+            Log.i(TAG, "Volume boost desired=$desired confirmed")
+            desiredVolumeBoost = null
+            volumeBoostRetryCount = 0
+            currentVolumeBoost = enabled
+            changeUIVolumeBoostStatus(enabled)
+            return
+        }
+        // Disagreement inside the window: the set was likely dropped. Hold
+        // the UI at the desired state and re-send.
+        if (volumeBoostRetryCount >= VOLUME_BOOST_MAX_RETRIES) {
+            if (!volumeBoostRetryScheduled) {
+                Log.i(TAG, "Volume boost desired=$desired received=$enabled retries exhausted, showing earbud state")
+                desiredVolumeBoost = null
+                volumeBoostRetryCount = 0
+                currentVolumeBoost = enabled
+                changeUIVolumeBoostStatus(enabled)
+            } else {
+                currentVolumeBoost = desired
+                changeUIVolumeBoostStatus(desired)
+            }
+            return
+        }
+        currentVolumeBoost = desired
+        changeUIVolumeBoostStatus(desired)
+        if (volumeBoostRetryScheduled) return
+        volumeBoostRetryScheduled = true
+        volumeBoostRetryCount += 1
+        val retry = volumeBoostRetryCount
+        Log.i(TAG, "Volume boost desired=$desired received=$enabled retry $retry")
+        scope.launch {
+            delay(if (retry == 1) 3_000 else 6_000)
+            volumeBoostRetryScheduled = false
+            // A newer explicit toggle replaces the desired state; don't fight it.
+            if (desiredVolumeBoost != desired || desiredVolumeBoostSetAtMs != setAtMs) return@launch
+            if (SystemClock.elapsedRealtime() - setAtMs > VOLUME_BOOST_DESIRED_WINDOW_MS) return@launch
+            val packet = if (desired) Enums.VOLUME_BOOST_ON else Enums.VOLUME_BOOST_OFF
+            sendPacketSafe(packet, "volume boost retry $retry")
             delay(350)
             sendStatusQueryPackets(immediateReconnect = false)
         }
