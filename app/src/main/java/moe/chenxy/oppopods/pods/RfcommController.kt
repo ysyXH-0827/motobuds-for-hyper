@@ -99,6 +99,7 @@ object RfcommController {
     private var lastTempBatt = 0
     lateinit var currentBatteryParams: BatteryParams
     @Volatile private var currentAnc: Int = 1
+    @Volatile private var pendingAncMode: Int? = null
     @Volatile private var currentSmartAncLevel: Int = -1
     @Volatile private var currentGameMode: Boolean = false
     @Volatile private var currentVolumeBoost: Boolean = false
@@ -959,8 +960,10 @@ object RfcommController {
                         0x02 -> 3 // Transparency
                         else -> currentAnc
                     }
-                    if (ancMode != currentAnc) {
-                        Log.d(TAG, "ANC mode received: $ancMode (mode=$mode sub=$subMode)")
+                    if (pendingAncMode != null && ancMode == 1 && !(currentInEarLeft && currentInEarRight)) {
+                        Log.i(TAG, "ANC pending=$pendingAncMode held: buds report OFF while not both in-ear (left=$currentInEarLeft right=$currentInEarRight)")
+                    } else if (ancMode != currentAnc) {
+                        Log.i(TAG, "ANC mode received: $ancMode (mode=$mode sub=$subMode)")
                         currentAnc = ancMode
                         changeUIAncStatus(currentAnc)
                     }
@@ -1072,9 +1075,16 @@ object RfcommController {
             // In-ear status notification (0x404)
             Cmd.IN_EAR_STATUS_CHANGED -> {
                 if (payload != null && payload.size >= 2) {
+                    val wasBothInEar = currentInEarLeft && currentInEarRight
                     currentInEarLeft = payload[0].toInt() != 0
                     currentInEarRight = payload[1].toInt() != 0
                     Log.d(TAG, "In-ear status: left=$currentInEarLeft right=$currentInEarRight")
+                    val pending = pendingAncMode
+                    if (!wasBothInEar && currentInEarLeft && currentInEarRight && pending != null) {
+                        pendingAncMode = null
+                        Log.i(TAG, "ANC applying pending mode=$pending: both buds now in-ear")
+                        scope.launch { delay(500); setANCMode(pending) }
+                    }
                 }
             }
             // In-case status notification (0x40C)
@@ -1127,6 +1137,7 @@ object RfcommController {
         mShowedConnectedToast = false
         currentWearStatus = WearStatus()
         currentAnc = 1
+        pendingAncMode = null
         currentSmartAncLevel = -1
         currentGameMode = false
         currentTransparencyVocalEnhancement = false
@@ -1373,7 +1384,20 @@ object RfcommController {
     private fun Int.floorMod(divisor: Int): Int = ((this % divisor) + divisor) % divisor
 
     fun setANCMode(mode: Int) {
-        Log.d(TAG, "setANCMode: $mode")
+        Log.i(TAG, "setANCMode: $mode inEarLeft=$currentInEarLeft inEarRight=$currentInEarRight game=$currentGameMode dual=$currentDualDeviceConnection")
+        // moto buds 2 firmware forces ANC OFF and rejects mode changes unless
+        // BOTH buds are worn (2026-12-25 log: left=false/right=true, every
+        // SET acked but GET stayed mode=0; putting left bud in restored
+        // adaptive). Queue the choice and apply it once both are in-ear
+        // instead of letting the UI rebound to OFF.
+        if (mode != 1 && !(currentInEarLeft && currentInEarRight)) {
+            pendingAncMode = mode
+            currentAnc = mode
+            changeUIAncStatus(mode)
+            Log.i(TAG, "ANC mode=$mode queued until both buds in-ear")
+            return
+        }
+        pendingAncMode = null
         currentAnc = mode
         var packet = when (mode) {
             1 -> Enums.ANC_OFF
