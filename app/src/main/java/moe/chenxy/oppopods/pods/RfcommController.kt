@@ -1015,8 +1015,13 @@ object RfcommController {
             // Dual connection notification (0x40F) or query response (0x406)
             Cmd.DUAL_CONNECTION_STATE_CHANGED, Cmd.GET_DUAL_CONNECTION_STATE -> {
                 if (payload != null && payload.isNotEmpty()) {
-                    val enabled = payload[0].toInt() == 0x01
-                    Log.d(TAG, "Dual connection received: $enabled")
+                    // Query response is [0x01, state] like the set packet and Hi-Res
+                    // [support, state]; reading payload[0] made it always true and the
+                    // switch rebounded to on after turning dual off (log 2026-12-25).
+                    // Single-byte notifications (0x40F shape unknown) fall back to [0].
+                    val raw = if (payload.size >= 2) payload[1].toInt() and 0xFF else payload[0].toInt() and 0xFF
+                    val enabled = raw == 0x01
+                    Log.i(TAG, "Dual connection received: $enabled (payload=${payload.toHexString(HexFormat.UpperCase)})")
                     currentDualDeviceConnection = enabled
                     changeUIDualDeviceConnectionStatus(enabled)
                 }
