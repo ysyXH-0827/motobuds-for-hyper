@@ -79,6 +79,8 @@ object RfcommController {
     private const val HI_RES_MAX_RETRIES = 2
     private const val VOLUME_BOOST_DESIRED_WINDOW_MS = 20_000L
     private const val VOLUME_BOOST_MAX_RETRIES = 2
+    private const val DUAL_DESIRED_WINDOW_MS = 20_000L
+    private const val DUAL_MAX_RETRIES = 2
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -134,6 +136,15 @@ object RfcommController {
     @Volatile private var desiredVolumeBoostSetAtMs: Long = 0L
     @Volatile private var volumeBoostRetryCount: Int = 0
     @Volatile private var volumeBoostRetryScheduled: Boolean = false
+    // Dual-connection desired-state retry (log 2026-12-26): a rapid
+    // off->on toggle lost the "on" twice — firmware was still applying
+    // "off" when "on" arrived, status sync reported false and the switch
+    // rebounded; a second tap took. Same lost-command pattern as Hi-Res
+    // and volume boost above, same remedy.
+    @Volatile private var desiredDualDeviceConnection: Boolean? = null
+    @Volatile private var desiredDualSetAtMs: Long = 0L
+    @Volatile private var dualRetryCount: Int = 0
+    @Volatile private var dualRetryScheduled: Boolean = false
     @Volatile private var currentDualDeviceConnection: Boolean = false
     @Volatile private var currentInEarLeft: Boolean = false
     @Volatile private var currentInEarRight: Boolean = false
@@ -1046,8 +1057,7 @@ object RfcommController {
                     val raw = if (payload.size >= 2) payload[1].toInt() and 0xFF else payload[0].toInt() and 0xFF
                     val enabled = raw == 0x01
                     Log.i(TAG, "Dual connection received: $enabled (payload=${payload.toHexString(HexFormat.UpperCase)})")
-                    currentDualDeviceConnection = enabled
-                    changeUIDualDeviceConnectionStatus(enabled)
+                    onDualStateReceived(enabled)
                 }
             }
             // Supported features (0x001): payload format not yet documented;
@@ -1485,6 +1495,10 @@ object RfcommController {
     }
 
     fun setDualDeviceConnection(enabled: Boolean) {
+        desiredDualDeviceConnection = enabled
+        desiredDualSetAtMs = SystemClock.elapsedRealtime()
+        dualRetryCount = 0
+        dualRetryScheduled = false
         val packet = Enums.dualDeviceConnectionPacket(enabled)
         Log.i(TAG, "setDualDeviceConnection: $enabled, packet=${packet.toHexString(HexFormat.UpperCase)}")
         currentDualDeviceConnection = enabled
@@ -1493,6 +1507,67 @@ object RfcommController {
             sendPacketSafe(packet, "dual-device connection control")
             delay(1000)
             sendPacketSafe(Enums.QUERY_DUAL_CONNECTION, "dual connection confirm")
+        }
+    }
+
+    private fun onDualStateReceived(enabled: Boolean) {
+        val desired = desiredDualDeviceConnection
+        if (desired == null) {
+            currentDualDeviceConnection = enabled
+            changeUIDualDeviceConnectionStatus(enabled)
+            return
+        }
+        val setAtMs = desiredDualSetAtMs
+        val ageMs = SystemClock.elapsedRealtime() - setAtMs
+        if (ageMs > DUAL_DESIRED_WINDOW_MS) {
+            // Long after the set: earbud/official-app truth, do not fight it.
+            Log.i(TAG, "Dual desired=$desired expired age=${ageMs}ms received=$enabled")
+            desiredDualDeviceConnection = null
+            dualRetryCount = 0
+            currentDualDeviceConnection = enabled
+            changeUIDualDeviceConnectionStatus(enabled)
+            return
+        }
+        if (enabled == desired) {
+            Log.i(TAG, "Dual desired=$desired confirmed")
+            desiredDualDeviceConnection = null
+            dualRetryCount = 0
+            currentDualDeviceConnection = enabled
+            changeUIDualDeviceConnectionStatus(enabled)
+            return
+        }
+        // Disagreement inside the window: the set was likely dropped while
+        // firmware applied the previous toggle. Hold the UI at the desired
+        // state and re-send.
+        if (dualRetryCount >= DUAL_MAX_RETRIES) {
+            if (!dualRetryScheduled) {
+                Log.i(TAG, "Dual desired=$desired received=$enabled retries exhausted, showing earbud state")
+                desiredDualDeviceConnection = null
+                dualRetryCount = 0
+                currentDualDeviceConnection = enabled
+                changeUIDualDeviceConnectionStatus(enabled)
+            } else {
+                currentDualDeviceConnection = desired
+                changeUIDualDeviceConnectionStatus(desired)
+            }
+            return
+        }
+        currentDualDeviceConnection = desired
+        changeUIDualDeviceConnectionStatus(desired)
+        if (dualRetryScheduled) return
+        dualRetryScheduled = true
+        dualRetryCount += 1
+        val retry = dualRetryCount
+        Log.i(TAG, "Dual desired=$desired received=$enabled retry $retry")
+        scope.launch {
+            delay(if (retry == 1) 3_000 else 6_000)
+            dualRetryScheduled = false
+            // A newer explicit toggle replaces the desired state; don't fight it.
+            if (desiredDualDeviceConnection != desired || desiredDualSetAtMs != setAtMs) return@launch
+            if (SystemClock.elapsedRealtime() - setAtMs > DUAL_DESIRED_WINDOW_MS) return@launch
+            sendPacketSafe(Enums.dualDeviceConnectionPacket(desired), "dual connection retry $retry")
+            delay(1000)
+            sendPacketSafe(Enums.QUERY_DUAL_CONNECTION, "dual connection retry confirm")
         }
     }
 
