@@ -136,6 +136,13 @@ object RfcommController {
     @Volatile private var desiredVolumeBoostSetAtMs: Long = 0L
     @Volatile private var volumeBoostRetryCount: Int = 0
     @Volatile private var volumeBoostRetryScheduled: Boolean = false
+    // Volume boost re-apply on connect (han, 2026-12-31): with boost left
+    // on, a reconnect reports true in the status query but the gain is
+    // not actually applied until the user toggles off->on. Resend SET ON
+    // once per state-sync epoch when the query answer is true and no user
+    // toggle is pending; idempotent, and notifications (real changes)
+    // never trigger it.
+    @Volatile private var volumeBoostReappliedEpoch: Int = -1
     // Dual-connection desired-state retry (log 2026-12-26): a rapid
     // off->on toggle lost the "on" twice — firmware was still applying
     // "off" when "on" arrived, status sync reported false and the switch
@@ -1035,6 +1042,14 @@ object RfcommController {
                     val enabled = raw == 0x01 || raw == 0x1D
                     Log.d(TAG, "Volume boost received: $enabled")
                     onVolumeBoostStateReceived(enabled)
+                    if (opcode == Cmd.GET_VOLUME_BOOST_STATE && enabled &&
+                        desiredVolumeBoost == null &&
+                        volumeBoostReappliedEpoch != syncEpoch
+                    ) {
+                        volumeBoostReappliedEpoch = syncEpoch
+                        Log.i(TAG, "Volume boost re-applied on connect (epoch=$syncEpoch)")
+                        sendPacketSafe(Enums.VOLUME_BOOST_ON, "volume boost re-apply on connect")
+                    }
                 }
             }
             // Hi-res mode notification (0x311) or query response (0x30C)
